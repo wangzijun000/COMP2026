@@ -16,8 +16,7 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'COMP2026 · Computational Physics · Portfolio',
      'Three machine-learning methods, three physics problems, every answer checked',
      'Reinforcement learning, a generative model and unsupervised learning, each pointed at a problem in '
-     'statistical physics where the exact answer can be computed. Each machine-learning result is graded against '
-     'that answer.'),
+     'statistical physics where the exact answer can be computed.'),
     ('trap-dragging', 'Trap dragging', 'Optimal trap dragging',
      'Project 1 · Reinforcement learning',
      'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',

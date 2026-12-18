@@ -90,8 +90,8 @@ Real traps and real experiments usually have no exact solution, and an agent tra
 
 <!-- ============================================================ EXTENSION -->
 <h2><span class="step">Extension</span>What if the trap is not harmonic?</h2>
-<p>After the talk the obvious question was how much of this depends on the trap being harmonic. Real optical traps are
-harmonic only near their centre. I kept the same MDP and changed the potential, using two families that both contain the
+<p>After the talk, Jim suggested taking the problem to other potentials, to see how much of this depends on the trap
+being harmonic. Real optical traps are harmonic only near their centre. I kept the same MDP and changed the potential, using two families that both contain the
 seed as a limit:</p>
 <ul>
   <li><strong>Stiff:</strong> $U(y)=\tfrac12y^2+\tfrac14\alpha y^4$, with $y=x-\lambda$. Harmonic at $\alpha=0$.</li>
@@ -100,7 +100,7 @@ seed as a limit:</p>
 </ul>
 <p>Now the bead's distribution is not Gaussian, the mean has no closed equation, and there is no formula for the
 optimum. Both the answer key and the agent have to cope with that. The plan, with a verification for each step and
-the predictions, was committed before any code ran:
+the predictions, was written before the code for each part ran, and each part carries its time:
 <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
 
 <div class="callout">

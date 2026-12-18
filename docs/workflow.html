@@ -25,19 +25,20 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fon
 <article>
 
 <h2><span class="step">Principle</span>The architect decides what counts as right</h2>
-<p>The course put it as: be the architect, and let the agent be the contractor. In practice that meant three habits.
-The agent wrote most of the code. The decisions about what to compute, and how to tell whether the result was right,
-stayed with me.</p>
+<p>The course put it as: be the architect, and let the agent be the contractor. The agent wrote most of the code. The
+decisions about what to compute, and how to tell whether the result was right, stayed with me. Three habits kept it
+that way.</p>
 
 <h3>1. Plan in a file, with the verification written down first</h3>
 <p>Each project started from a markdown brief that broke the work into steps. For every step the brief said what would
 verify it before the next step began. The agent was pointed at that file and held to its structure. The extension of
-Project 1 has its plan in the repository as it was written, before any code ran:
+Project 1 has its plan in the repository, each part timestamped before the code for it ran:
 <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
 
 <h3>2. Choose problems with an exact counterpart, and check every number against it</h3>
 <p>The three seed notebooks run 113 automated checks between them (49, 27 and 37), and all of them pass. The extension of
-Project 1 adds 51, of which 47 pass; three of the four that fail are predictions, kept as written. A check compares a
+Project 1 adds 51, of which 47 pass; three of the four that fail are predictions, kept as written, and the fourth is a grid check that one more halving of
+the grid settled. A check compares a
 learned or simulated number with an exact one: a closed form, a linear solve, a Bellman recursion, a quadrature, exact
 diagonalization, or a Fokker–Planck grid. Monte Carlo checks use their own error bars, and the error bars themselves are
 tested where that is possible: z-scores over independent seeds, $\chi^2$ over a sweep, bootstrap.</p>
@@ -49,7 +50,7 @@ These are the ones that failed or needed a correction, and what replaced them:</
   <tr><th>prediction or assumption</th><th>outcome</th><th>what replaced it</th></tr>
   <tr><td>Slow feedback dragging tends to $\langle W\rangle\to-N/2=-10$ (Project 1)</td><td class="miss">missed: −8.08</td>
       <td>The trap inherits the bead's random walk and must still end at $\Delta\lambda$. A hand-derived closed form matches the solver to six digits.</td></tr>
-  <tr><td>The brief's explanation of a coefficient REINFORCE got wrong (Project 1)</td><td class="miss">failed its test</td>
+  <tr><td>Why REINFORCE got one coefficient wrong, as the brief explained it (Project 1)</td><td class="miss">failed its test</td>
       <td>Nearly collinear features. Started at the optimum the coefficient stays put, and the drift follows the predicted ridge (correlation 0.93).</td></tr>
   <tr><td>A solver's ground state is the ground state (Project 3)</td><td class="miss">trap</td>
       <td>For $h&lt;1$ the solver returns a symmetry-broken mix. The energy check cannot see it; only the parity can.</td></tr>
