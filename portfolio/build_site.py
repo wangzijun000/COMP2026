@@ -23,7 +23,7 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',
      'Move an optical trap a fixed distance in a fixed time while wasting as little work as possible. An agent '
      'that only sees the work it paid rediscovers the optimal protocol, and a bead it can watch is worth work. '
-     'The extension asks how much of this survives in stiffer and softer traps, where there is no closed form.'),
+     'The extension asks how much of this survives in stiffer and softer traps, where there is no closed form, with and without feedback.'),
     ('boltzmann-generator', 'Boltzmann generator', 'Boltzmann generator',
      'Project 2 · Generative models',
      'Crossing a free-energy barrier with a normalizing flow',

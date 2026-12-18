@@ -379,6 +379,320 @@ seed's shallow-landscape effect, stronger here because the whole saving availabl
 The cost is pinned down long before the protocol is.
 """)
 
+# ---------------------------------------------------------------- 6. feedback
+md(r"""
+## 6. Feedback: the optimal law by dynamic programming
+
+So far the agent never looked at the bead. In the seed, the feedback agent measured $x$ before each move, and the
+Bellman recursion gave its optimum exactly, because everything was linear and Gaussian: the value function was
+quadratic and the optimal law linear, $\lambda_k=g_kx+h_k$. Neither holds in a non-harmonic trap. One identity still
+does. Regroup the work of one episode:
+
+$$W=\sum_{k=1}^{N}\big[U(x_{k-1}-\lambda_k)-U(x_k-\lambda_k)\big]+U(x_N-\Delta\lambda)-U(x_0).$$
+
+The previous trap position has dropped out, so the decision at step $k$ needs only $x_{k-1}$, in any translated trap.
+That explains the seed's $b_k=0$ without the quadratic algebra. It also means the optimal feedback law is a
+**one-dimensional dynamic program**:
+
+$$\Phi_N(x)=U(x-\Delta\lambda),\qquad \Phi_{k-1}(x)=\min_u\Big\{U(x-u)+\mathbb E\big[-U(x'-u)+\Phi_k(x')\,\big|\,x,u\big]\Big\},$$
+
+with $W_{\rm fb}=\mathbb E_{\rm eq}[\Phi_0(x_0)-U(x_0)]$.
+
+**On the grid.** The trap only translates, so one transition matrix $T=e^{Q\Delta t}$ in the trap's frame (the same
+Scharfetter–Gummel generator as §1) serves every trap position. Bead and trap positions share one lattice of spacing
+$h$, every expectation is a matrix product, and the minimum over $u$ is exact among lattice positions. A forward
+evaluator propagates the bead's density under any feedback law. It plays an off-lattice $u$ as a mixture of its two
+lattice neighbours, which makes it exact for that randomized policy. So a linear law can never beat the DP on the grid,
+by construction, and that inequality is checked below rather than assumed.
+""")
+
+code(r"""
+FG = lambda p, tf=TF, h=0.05: an.FeedbackGrid(p, N, tf, DL, h=h)
+def W_fb(p, tf=TF, h=0.05):
+    return FG(p, tf, h).solve()
+def W_fb_extrap(p, tf=TF):
+    # two spacings, extrapolated as h^2
+    a, b = W_fb(p, tf, 0.05), W_fb(p, tf, 0.025)
+    return b + (b - a) / 3, a, b
+
+H = an.Potential('quartic', 0)
+Wx, Wa, Wb = W_fb_extrap(H)
+print(f'harmonic, t_f = 2: DP {Wa:.5f} (h = 0.05), {Wb:.5f} (h = 0.025), extrapolated {Wx:.5f};  seed Bellman 5.46970')
+check('harmonic limit: the DP, extrapolated in h, reproduces the seed Bellman value 5.46970 (1e-3)',
+      abs(Wx - 5.46970) < 1e-3, f'{Wx:.5f}')
+W8 = W_fb_extrap(H, 8.0)[0]
+check('harmonic limit: at t_f = 8 the DP reproduces the seed value -1.035 (2e-3)', abs(W8 + 1.035) < 2e-3, f'{W8:.4f}')
+W_relax = -(N + 1) / 2 + (DL ** 2 + 1) / (2 * (N + 1)) + sum(1 / k for k in range(1, N + 1)) / 2
+Winf_h = W_fb_extrap(H, 400.0)[0]
+check('harmonic limit: fully relaxed (t_f = 400) the DP matches the closed form (2e-3)', abs(Winf_h - W_relax) < 2e-3,
+      f'{Winf_h:.4f} vs {W_relax:.4f}')
+fh = FG(H); fh.solve()
+W_eval = float(fh.evaluate(fh.dp_law(refined=False)).detach())
+check('the forward evaluator reproduces the DP value of the DP policy (1e-8)', abs(W_eval - fh.W) < 1e-8,
+      f'{W_eval:.10f} vs {fh.W:.10f}')
+m_h = an.lag_profile(u_harm, an.Grid(H), N, TF)[:-1]
+ce_h = np.abs([np.interp(m_h[k], fh.x, fh.u[k]) - u_harm[k] for k in range(N)]).max()
+check('harmonic limit: certainty equivalence on the grid, feedback law at the mean open-loop path = u* (0.01)',
+      ce_h < 0.01, f'{ce_h:.1e}')
+""")
+
+md(r"""
+Now every trap. For each one: the open-loop optimum from §2, the optimal feedback $W_{\rm fb}$, the **value of
+information** $W^*_N-W_{\rm fb}$ (what measuring the bead is worth), the best linear law $\lambda_k=g_kx+c_k$ found by
+L-BFGS on the exact evaluator, and the certainty-equivalence gap: how far the feedback law, evaluated at the mean
+open-loop path, lands from the open-loop optimum. All on the grid at $h=0.05$.
+""")
+
+code(r"""
+def U_eq(p):
+    y = np.linspace(-40, 40, 400_001); U = p.U(y); e = np.exp(-(U - U.min()))
+    return float((e * U).sum() / e.sum())
+
+FB = {}
+for p in [H] + POTS:
+    f = CACHE / f'fb_{p.kind}_{p.p:g}.npz'
+    if not f.exists():
+        fg = FG(p); W = fg.solve()
+        g, c, W_lin_fb, _ = fg.best_linear()
+        np.savez(f, W=W, W_fine=W_fb(p, h=0.025), x=fg.x, u=fg.u, g=g, c=c, W_lin_fb=W_lin_fb)
+    FB[repr(p)] = {k: (v.item() if v.ndim == 0 else v) for k, v in np.load(f).items()}
+W_open = {repr(H): an.grid_work(u_harm, an.Grid(H), N, TF)}
+W_open.update({repr(p): OPT[repr(p)]['W'] for p in POTS})
+
+print(f"{'trap':10s} {'<U>_eq':>7s} {'open loop':>10s} {'feedback':>9s} {'value of info':>14s} {'best linear':>12s} "
+      f"{'% of gain':>9s} {'CE gap':>7s}")
+VOI, FRAC, CE = {}, {}, {}
+for p in [H] + POTS:
+    r, Wo = FB[repr(p)], W_open[repr(p)]
+    VOI[repr(p)] = Wo - r['W']
+    FRAC[repr(p)] = (Wo - r['W_lin_fb']) / (Wo - r['W'])
+    if p.harmonic:
+        CE[repr(p)] = ce_h
+    else:
+        o = OPT[repr(p)]; m = an.lag_profile(o['u'], an.Grid(p), N, TF)[:-1]
+        CE[repr(p)] = np.abs([np.interp(m[k], r['x'], r['u'][k]) - o['u'][k] for k in range(N)]).max()
+    print(f"{('harmonic' if p.harmonic else p.label.strip('$')):10s} {U_eq(p):7.3f} {Wo:10.4f} {r['W']:9.4f} "
+          f"{VOI[repr(p)]:14.4f} {r['W_lin_fb']:12.4f} {FRAC[repr(p)]:9.1%} {CE[repr(p)]:7.3f}")
+print()
+for p in POTS:
+    r = FB[repr(p)]
+    check(f'{p.label}: W_fb changes by < 0.01 when h is halved', abs(r['W_fine'] - r['W']) < 0.01,
+          f"{r['W']:.4f} -> {r['W_fine']:.4f}")
+check('feedback never does worse than the open-loop optimum (every trap)',
+      all(FB[repr(p)]['W'] < W_open[repr(p)] for p in [H] + POTS))
+check('the best linear law never beats the DP (exact on the grid, every trap)',
+      all(FB[repr(p)]['W_lin_fb'] >= FB[repr(p)]['W'] - 1e-9 for p in [H] + POTS))
+stiff = [VOI[repr(p)] for p in POTS if p.kind == 'quartic']; soft = [VOI[repr(p)] for p in POTS if p.kind == 'soft']
+check('value of information ordered stiff < harmonic < soft, like <U>_eq (prediction)',
+      max(stiff) < VOI[repr(H)] < min(soft), f'stiff {np.round(stiff, 3)}, harmonic {VOI[repr(H)]:.3f}, soft {np.round(soft, 3)}')
+check('best linear feedback captures >= 90% of the feedback gain in every trap (prediction)',
+      min(FRAC.values()) >= 0.9, f'min {min(FRAC.values()):.1%}')
+check('certainty equivalence breaks: gap > 0.05 at alpha = 1 and at s = 1 (prediction)',
+      CE[repr(an.Potential('quartic', 1.0))] > 0.05 and CE[repr(an.Potential('soft', 1.0))] > 0.05)
+""")
+
+code(r"""
+# follow-up to the convergence check at alpha = 1: halve h once more
+p1 = an.Potential('quartic', 1.0); r1 = FB[repr(p1)]
+W3 = W_fb(p1, h=0.0125)
+ratio = (r1['W'] - r1['W_fine']) / (r1['W_fine'] - W3)
+voi_fine = an.grid_work(OPT[repr(p1)]['u'], an.Grid(p1, h=0.025), N, TF) - r1['W_fine']
+print(f"alpha = 1: W_fb = {r1['W']:.4f}, {r1['W_fine']:.4f}, {W3:.4f} at h = 0.05, 0.025, 0.0125;  "
+      f"extrapolated {W3 + (W3 - r1['W_fine']) / 3:.4f}")
+check('follow-up: at alpha = 1 the DP converges as h^2 (ratio of successive differences 4 +- 0.5)', abs(ratio - 4) < 0.5,
+      f'{ratio:.3f}')
+check('follow-up: at alpha = 1 the value of information moves by < 1% from h = 0.05 to h = 0.025',
+      abs(voi_fine / VOI[repr(p1)] - 1) < 0.01, f'{VOI[repr(p1)]:.4f} -> {voi_fine:.4f}')
+""")
+
+md(r"""
+**Measuring the bead is worth most in the stiff trap, and my prediction had that backwards.** The value of
+information is 0.78 in the harmonic trap and 1.35 at $s=1$, but 2.04 at $\alpha=0.3$ and 3.53 at $\alpha=1$. With feedback,
+the stiff trap at $\alpha=1$ costs 5.83 instead of 9.36, less than the harmonic trap's open-loop optimum (6.25).
+
+The prediction came from the fully relaxed limit, where each measurement lets the trap recover about
+$\langle U\rangle_{\rm eq}$, and that is smaller in a stiff trap. The limit itself is tested below and holds. At $t_f=2$
+the protocol is far from relaxed, and feedback buys something else there. An open-loop protocol does not know where the
+bead is, so it pays $U$ averaged over the bead's spread. In a stiff trap that average is dominated by the $y^4$ tail,
+the same Jensen effect that made the mean-field estimate of §3 too low. Feedback places the trap relative to the bead it
+has just measured, and most of that penalty goes away. Only the soft half of the ordering holds.
+
+Two more results in the table. The best linear law keeps 98.7–99.7% of the gain, so the curvature of the optimal law
+(figure below) costs little. Certainty equivalence, exact in the harmonic trap, fails in every other one: the feedback
+law evaluated at the mean open-loop path misses the open-loop optimum by 0.14 to 1.33.
+
+One check failed that is not a prediction. At $\alpha=1$, halving $h$ moves $W_{\rm fb}$ by 0.014, more than the 0.01 I
+allowed. The cell above halves it once more. The differences shrink by a factor of 4.00, which is the expected $h^2$
+error, and the value of information moves by 0.1%. The stiffest trap needs a finer grid for its absolute number, and no
+conclusion depends on it.
+""")
+
+code(r"""
+# Langevin simulation of the DP law, graded against the grid extrapolated in h. The soft trap needs 160 substeps
+# here; at 20 the simulator reads about 0.025 high. Noise is redrawn at each decision (see run_episodes).
+rng = np.random.default_rng(2026)
+for p, sub in [(an.Potential('quartic', 0.3), None), (an.Potential('quartic', 1.0), None), (an.Potential('soft', 1.0), 160)]:
+    fg = FG(p); fg.solve(); law = fg.dp_law()
+    ws = np.concatenate([an.run_episodes(lambda k, x, lam: law(k, x), 100_000, N, TF, DL, p, rng, sub=sub,
+                                         restart_noise=True)[0].sum(1) for _ in range(2)])
+    r = FB[repr(p)]; W_ref = r['W_fine'] + (r['W_fine'] - r['W']) / 3
+    err = ws.std() / np.sqrt(len(ws))
+    check(f'{p.label}: Langevin simulation of the DP law agrees with the grid (3 sigma)', abs(ws.mean() - W_ref) < 3 * err,
+          f'{ws.mean():.4f} +- {err:.4f} vs {W_ref:.4f};  P(W < 0) = {np.mean(ws < 0):.3f}')
+""")
+
+code(r"""
+# FIG: ext_fb_laws
+fig, ax = plt.subplots(1, 3, figsize=(13, 3.8), sharey=True)
+panels = [(H, ['#c4c4c0', '#8a8a85', C_INK]), (an.Potential('quartic', 1.0), list(STIFF.values())),
+          (an.Potential('soft', 1.0), list(SOFT.values()))]
+for a, (p, cols) in zip(ax, panels):
+    fg = FG(p); fg.solve()
+    _, ps = fg.evaluate(fg.dp_law(refined=False), return_p=True)
+    r = FB[repr(p)]
+    for k, col in zip((0, 9, 19), cols):
+        pk = ps[k].detach().numpy(); keep = pk > 1e-3 * pk.max()
+        xs = fg.x[keep]
+        a.plot(xs, fg.u[k][keep] - xs, color=col, label=f'decision {k + 1}')
+        a.plot(xs, r['g'][k] * xs + r['c'][k] - xs, color=col, ls='--', lw=1)
+    a.set_title(('harmonic' if p.harmonic else p.label) + ': optimal law (solid), best linear (dashed)', fontsize=10)
+    a.set_xlabel('bead position $x$ when measured')
+ax[0].set_ylabel(r'trap placed ahead of the bead, $\lambda-x$'); ax[0].legend(fontsize=8)
+plt.tight_layout(); plt.show()
+""")
+
+md(r"""
+Each curve covers the range where the bead actually is at that decision. In the harmonic trap the law is exactly
+linear, and the dashed best linear law lies on top of it. In the stiff trap it bends: a bead found far ahead gets the
+trap placed only a little in front of it, because a large displacement costs $y^4$. In the soft trap, the trap goes
+almost a fixed distance ahead of the bead wherever the bead is ($g_k\approx0.97$): the force is nearly saturated at that
+distance, so the trap just tows the bead at the maximum force. The curvature is real, but over the range the bead
+visits a straight line follows it closely, and the best linear law keeps at least 98.7% of the gain in every trap.
+
+At $\alpha=1$ the law **jumps** where the bead sits on the target, $x=\Delta\lambda$. There, putting the trap exactly on the
+bead is a local maximum of the cost. Expanding one interval's cost at the last decision for a short interval and a
+small offset $d$ of the trap from the bead gives $\Delta t\,[U'(d)^2-U''(d)+U''(0)]=\Delta t\,(1-3\alpha)\,d^2+O(d^4)$. For
+$\alpha>1/3$ the controller places the trap a little ahead of the bead or a little behind it, and at $x=\Delta\lambda$ the two
+choices tie. The cell below checks this on the grid.
+""")
+
+code(r"""
+# the last decision's cost as a function of the trap's offset d, with the bead on the target
+for a_ in (0.3, 1.0):
+    p_ = an.Potential('quartic', a_); fg_ = FG(p_); fg_.solve()
+    C_ = fg_.T.T @ fg_._extend(fg_.Phi[N])
+    i_ = np.argmin(abs(fg_.x - DL)); js_ = np.arange(i_ - 20, i_ + 21); m_ = i_ - js_ + fg_.M
+    cost_ = p_.U(fg_.x[i_] - fg_.x[js_]) - fg_.a[m_] + C_[m_, js_]
+    d_ = fg_.x[js_] - fg_.x[i_]; dmin = abs(d_[np.argmin(cost_)])
+    print(f'alpha = {a_}: cost(d) - cost(0) at d = 0.25, 0.5, 1: {np.round(cost_[[25, 30, 40]] - cost_[20], 4)};  minimum at |d| = {dmin:.2f}')
+    if a_ == 0.3: d03 = dmin
+    else: d1 = dmin
+check('explanation: with the bead on the target, the last decision puts the trap on it at alpha = 0.3 and off it '
+      '(|d| > 0.2) at alpha = 1, as the sign of 1 - 3 alpha says', d03 < 1e-9 and d1 > 0.2, f'|d| = {d03:.2f}, {d1:.2f}')
+""")
+
+code(r"""
+from scipy.optimize import brentq
+ENG = [H, an.Potential('quartic', 0.3), an.Potential('quartic', 1.0), an.Potential('soft', 2.0), an.Potential('soft', 1.0)]
+tfs = np.geomspace(0.5, 32, 13)
+SCAN, TZ, WINF = {}, {}, {}
+print(f"{'trap':10s} {'zero at t_f':>11s} {'W_inf':>8s} {'predicted':>10s} {'off by':>7s}")
+for p in ENG:
+    SCAN[repr(p)] = np.array([W_fb(p, t) for t in tfs])
+    TZ[repr(p)] = brentq(lambda t: W_fb(p, t), 0.5, 40, xtol=1e-3)
+    WINF[repr(p)] = W_fb_extrap(p, 400.0)[0]
+    pred = W_relax - (N + 1) * (U_eq(p) - 0.5)
+    print(f"{('harmonic' if p.harmonic else p.label.strip('$')):10s} {TZ[repr(p)]:11.2f} {WINF[repr(p)]:8.3f} {pred:10.3f} "
+          f"{abs(WINF[repr(p)] / pred - 1):7.1%}")
+check('harmonic limit: W_fb crosses zero at t_f = 6.54, as in the seed (0.01)', abs(TZ[repr(H)] - 6.54) < 0.01,
+      f'{TZ[repr(H)]:.3f}')
+check('information engine: W_fb crosses zero earlier in soft traps and later in stiff ones than at 6.54 (prediction)',
+      all((TZ[repr(p)] < TZ[repr(H)]) == (p.kind == 'soft') for p in ENG[1:]),
+      ', '.join(f"{p.label.strip('$')}: {TZ[repr(p)]:.2f}" for p in ENG[1:]))
+check('fully relaxed limit within 10% of -8.08 - 21(<U>_eq - 1/2) in every trap (prediction)',
+      all(abs(WINF[repr(p)] / (W_relax - (N + 1) * (U_eq(p) - 0.5)) - 1) < 0.10 for p in ENG))
+""")
+
+code(r"""
+# FIG: ext_fb_engine
+fig, ax = plt.subplots(1, 2, figsize=(12.5, 3.9))
+col = lambda p: C_INK if p.harmonic else (STIFF if p.kind == 'quartic' else SOFT)[p.p]
+for p in [H] + POTS:
+    ax[0].scatter(U_eq(p), VOI[repr(p)], color=col(p), s=40, zorder=3)
+    ax[0].annotate('harmonic' if p.harmonic else p.label, (U_eq(p), VOI[repr(p)]), textcoords='offset points',
+                   xytext=(-58, -4) if p.harmonic else (6, 4), fontsize=9)
+ax[0].set_xlabel(r'$\langle U\rangle_{\rm eq}$, energy recovered per measurement when fully relaxed')
+ax[0].set_ylabel(r'value of information $W^*_N-W_{\rm fb}$ at $t_f=2$')
+ax[0].set_title('prediction: value of information grows with $\\langle U\\rangle_{\\rm eq}$', fontsize=10)
+for p in ENG:
+    ax[1].plot(tfs, SCAN[repr(p)], color=col(p), marker='o', ms=3, label='harmonic' if p.harmonic else p.label)
+    ax[1].plot([TZ[repr(p)]], [0], marker='|', ms=12, color=col(p))
+ax[1].axhline(0, color=C_LIN, lw=0.8); ax[1].set_xscale('log')
+ax[1].set_xlabel('$t_f$'); ax[1].set_ylabel(r'$W_{\rm fb}$'); ax[1].legend(fontsize=8)
+ax[1].set_title('information engine: optimal feedback work against duration', fontsize=10)
+plt.tight_layout(); plt.show()
+""")
+
+md(r"""
+Left: the value of information at $t_f=2$ against $\langle U\rangle_{\rm eq}$. The prediction was a rising line. The stiff
+traps (blue) go the other way.
+
+Right: the information engine. The fully relaxed limit holds within 9% in every trap: $-6.61$ at $\alpha=0.3$
+(predicted $-6.31$), $-5.75$ at $\alpha=1$ ($-5.29$), $-9.10$ at $s=2$ ($-9.36$) and $-11.17$ at $s=1$ ($-12.14$). Where
+the work turns negative, half the prediction failed. Soft traps cross zero earlier, as predicted (4.52 at $s=1$). Stiff
+traps also cross earlier (4.85 at $\alpha=1$), where I predicted later. The crossing depends on how fast the engine
+approaches its limit, not only on the limit. A stiff trap pulls a displaced bead back faster: averaged over the bead's
+spread, its curvature $\langle U''\rangle$ is 1.60 at $\alpha=0.3$ and 2.40 at $\alpha=1$, against 1 in the harmonic trap. Each
+measure-and-move cycle finishes sooner, so the stiff engine reaches its shallower limit early. The soft trap at $s=1$
+relaxes more slowly ($\langle U''\rangle=0.5$), but its limit is so much deeper that it crosses first anyway.
+""")
+
+md(r"""
+### The seed's feedback agent in a stiff trap
+
+The seed's feedback REINFORCE, with a Gaussian policy of mean $g_kx+c_k$ ($\sigma=0.3$, batch 1000, Adam at 0.01,
+6000 updates, Polyak average over the second half), started from the open-loop optimum, now on the Langevin simulator
+of the stiff trap at $\alpha=0.3$. $\lambda_{\rm prev}$ is left out of its features, since the identity above shows the
+decision does not need it. It is graded by the exact evaluator against the best linear law and the DP.
+""")
+
+code(r"""
+p_rl = an.Potential('quartic', 0.3); fg_rl = FG(p_rl); r_fb = FB[repr(p_rl)]; Wo = W_open[repr(p_rl)]
+RLFB = []
+for s in range(3):
+    f = CACHE / f'rlfb_quartic_0.3_s{s}.npz'
+    if not f.exists():
+        G0 = np.stack([np.zeros(N), OPT[repr(p_rl)]['u']], 1)
+        G, avg, curve = an.reinforce_feedback(G0, p_rl, fg_rl, N, TF, DL, seed=s)
+        At = torch.as_tensor(avg)
+        np.savez(f, G=G, avg=avg, curve=curve, W_avg=float(fg_rl.evaluate(lambda k, x: At[k, 0] * x + At[k, 1]).detach()))
+    RLFB.append({k: (v.item() if v.ndim == 0 else v) for k, v in np.load(f).items()})
+for s, r in enumerate(RLFB):
+    frac = (Wo - r['W_avg']) / (Wo - r_fb['W'])
+    print(f"seed {s}: Polyak <W> = {r['W_avg']:.4f}  (best linear {r_fb['W_lin_fb']:.4f}, DP {r_fb['W']:.4f}),  "
+          f"{frac:.1%} of the feedback gain,  max |g - g_best| = {np.abs(r['avg'][:, 0] - r_fb['g']).max():.3f}")
+    check(f'feedback REINFORCE in the stiff trap, seed {s}: >= 95% of the feedback gain (prediction)', frac >= 0.95,
+          f'{frac:.1%}')
+""")
+
+code(r"""
+# FIG: ext_fb_rl
+fig, ax = plt.subplots(figsize=(6.8, 3.8))
+for s, r in enumerate(RLFB):
+    ax.plot(r['curve'][:, 0], r['curve'][:, 1] - r_fb['W'], color=STIFF[0.3], lw=1, label='REINFORCE, 3 seeds' if s == 0 else None)
+ax.axhline(r_fb['W_lin_fb'] - r_fb['W'], color=C_INK, ls='--', lw=1, label='best linear law')
+ax.axhline(Wo - r_fb['W'], color=C_LIN, ls=':', lw=1, label='open-loop optimum (start)')
+ax.set_yscale('log'); ax.set_xlabel('policy-gradient update'); ax.set_ylabel(r'$\langle W\rangle-W_{\rm fb}$ (grid)')
+ax.set_title(r'feedback agent in the stiff trap ($\alpha=0.3$): excess over the optimal law', fontsize=10)
+ax.legend(fontsize=8); plt.tight_layout(); plt.show()
+""")
+
+md(r"""
+Every seed captures 97.0–97.5% of the feedback gain, from work samples alone. Measured against the best linear law,
+the most this agent can represent, that is about 98%, close to the seed's 98.7% in the harmonic trap. The learned gains
+end within 0.03 of the best linear law's. Restricting the agent to linear laws costs a further 0.6%.
+""")
+
 # ---------------------------------------------------------------- verdict
 md(r"""
 ## Verdict on the predictions
@@ -393,10 +707,20 @@ md(r"""
 4. **REINFORCE still works: held.** It reaches the grid optimum in traps where no closed form exists, and in the stiff
    trap it beats the textbook protocol by a wide margin.
 
-**Not done here:** the feedback problem. For any translated trap the decision still does not depend on $\lambda_{\rm prev}$,
-so the optimal feedback policy is a one-dimensional dynamic program on the $x$ grid, and it is the natural next step.
-It would show how much the best *linear* feedback policy, which is exact in the harmonic trap, loses when the trap is not
-harmonic.
+Feedback (§6):
+
+5. **Information is worth more in a soft trap than in a stiff one: half failed.** Soft traps gain more than the
+   harmonic one, but stiff traps gain the most (3.53 at $\alpha=1$, against 0.78). I reasoned from the relaxed limit. At
+   $t_f=2$ feedback mainly removes the cost of the bead's spread, which is largest where $U$ grows fastest.
+6. **The engine crosses zero earlier in soft traps and later in stiff ones: half failed.** Stiff traps relax faster
+   and cross earlier too.
+7. **Fully relaxed limit within 10% of $-8.08-21(\langle U\rangle_{\rm eq}-\tfrac12)$: held** (2.7–8.7% off).
+8. **Linear feedback keeps at least 90% of the gain: held** (98.7–99.7%), although the optimal law is visibly curved.
+9. **Certainty equivalence breaks: held**, by 0.14 to 1.33.
+10. **The seed's feedback agent still works in a stiff trap: held** (97.0–97.5% of the gain).
+
+**Not done here:** a noisy measurement. In the harmonic trap the optimal filter is a Kalman filter. In a non-harmonic
+trap the posterior is not Gaussian, and the dynamic program would have to run on a belief state.
 """)
 
 md("## Summary of checks")

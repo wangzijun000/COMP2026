@@ -139,18 +139,68 @@ does not need to. In the stiff trap at $\alpha=0.3$ and the soft trap at $s=1$, 
 textbook protocol within the first 100 updates. This is the case the seed was built for: a problem with no formula, where the agent's answer
 is still checked, here against a numerical answer key.</p>
 
+<h3>Feedback: when the agent can see the bead</h3>
+<p>In the seed, measuring the bead before each move was worth $0.78\,k_BT$, and the optimal law came from a Bellman
+recursion that works only because everything is linear and Gaussian. Neither carries over. One identity does: regroup
+the work of an episode and the previous trap position drops out, so in any translated trap the decision needs only where
+the bead is. The optimal feedback law is then a one-dimensional dynamic program on the same grid, with one transition
+matrix for every trap position, since the trap only translates. In the harmonic trap it reproduces the seed's Bellman
+value (5.4697), the zero crossing of the information engine at $t_f=6.54$ and the hand-derived relaxed limit ($-8.082$).
+Langevin simulation of the optimal law agrees with it in a stiff and a soft trap.</p>
+<figure class="wide">
+  <img src="fig/ext_fb_laws.png" alt="Where the optimal feedback law places the trap relative to the bead, at three decisions, in the harmonic, stiff and soft traps, with the best linear law dashed.">
+  <figcaption>Where the optimal feedback law puts the trap relative to the bead at the 1st, 10th and 20th decision, over
+  the range the bead visits; dashed, the best linear law. Left: harmonic, where the law is exactly linear. Middle:
+  $\alpha=1$. Right: $s=1$.</figcaption>
+</figure>
+<p>The law is no longer linear. In the stiff trap it bends, and at $\alpha=1$ it even jumps where the bead sits on the
+target. There, putting the trap exactly on the bead is a local maximum of the cost once $\alpha&gt;1/3$, so the controller
+puts it a little ahead or a little behind. In the soft trap the trap goes almost a fixed distance ahead of the bead and
+tows it at nearly the maximum force. Over the range the bead visits, a straight line still follows the law closely: the
+best linear law keeps 98.7–99.7% of the gain in every trap. Certainty equivalence, exact in the harmonic trap, fails in
+all the others, by up to 1.33.</p>
+<figure class="wide">
+  <img src="fig/ext_fb_engine.png" alt="Left: value of information at t_f = 2 against the equilibrium energy of each trap. Right: optimal feedback work against drag time for five traps.">
+  <figcaption>Left: what measuring the bead is worth at $t_f=2$, against the energy a measurement recovers when the bead is
+  fully relaxed; I predicted a rising trend. Right: optimal feedback work against duration; ticks mark where it turns
+  negative.</figcaption>
+</figure>
+<p><strong>Measuring the bead is worth most in the stiff trap, which I predicted backwards.</strong> The value of
+information is 0.78 in the harmonic trap, 1.35 at $s=1$, 2.04 at $\alpha=0.3$ and 3.53 at $\alpha=1$. With feedback the
+stiff trap at $\alpha=1$ costs 5.83 instead of 9.36, less than the harmonic trap's blind optimum. My prediction came from
+the fully relaxed limit, where a measurement recovers about $\langle U\rangle_{\rm eq}$, which is smaller in a stiff trap.
+That limit holds, within 9% in every trap. At $t_f=2$, though, a blind protocol pays $U$ averaged over a bead it cannot
+see, and in a stiff trap that average is dominated by the $y^4$ tail. Feedback removes most of that penalty.</p>
+<p>The information engine misled me the same way. I expected stiff traps to reach negative work later, because their
+relaxed limit is shallower. They get there sooner (4.85 at $\alpha=1$, against 6.54). A stiff trap pulls a displaced bead
+back faster, with an average curvature of 2.4 at $\alpha=1$, so each measure-and-move cycle finishes sooner. Soft traps
+cross earlier too, as predicted (4.52 at $s=1$).</p>
+<figure class="narrow">
+  <img src="fig/ext_fb_rl.png" alt="Excess work of the feedback REINFORCE agent over the optimal law during training in the stiff trap, three seeds, with the best linear law as a reference.">
+  <figcaption>The seed's feedback agent in the stiff trap at $\alpha=0.3$, three seeds: excess work of its current law over
+  the optimal one (log scale), against the best linear law (dashed).</figcaption>
+</figure>
+<p>Last, the seed's feedback REINFORCE, with a law linear in $x$, moved to the stiff trap at $\alpha=0.3$ and started from
+the blind optimum. Every seed captures 97.0–97.5% of the feedback gain from work samples alone. The best linear law, the
+most this agent can represent, gets 99.4%.</p>
+
 <div class="callout orange">
   <p class="label">Verdict on the predictions</p>
   <p><strong>Held:</strong> stiff traps cost more and drag the bead further, soft traps cost less and leave it behind;
-  REINFORCE reaches at least 95% of the saving without a closed form.</p>
+  REINFORCE reaches at least 95% of the saving without a closed form. With feedback, linear laws keep at least 90% of the
+  gain, certainty equivalence breaks, the relaxed limit lands within 10%, and the feedback agent still reaches 95%.</p>
   <p><strong>Held, but my check failed as written:</strong> the jumps survive in every trap, but at $\alpha=1$ the final jump
   (0.46) fell below the 0.5 I required. More steps show that it persists.</p>
-  <p><strong>Failed:</strong> "the ramp is universal." The bead speeds up during the ramp in every non-harmonic trap.</p>
+  <p><strong>Failed:</strong> "the ramp is universal": the bead speeds up during the ramp in every non-harmonic trap.
+  "Information is worth less in a stiff trap": it is worth most there. "Stiff traps reach negative work later": they get
+  there sooner.</p>
 </div>
 
 <h2><span class="step">Verification</span>How I know it is right</h2>
-<p>The seed notebook runs 49 automated checks, all passing. The extension notebook runs 23, and 22 pass. The one that
-fails is a prediction, kept as I wrote it. The ones that carry the argument:</p>
+<p>The seed notebook runs 49 automated checks, all passing. The extension notebook runs 51, and 47 pass. Three of the four
+failures are predictions, kept as I wrote them. The fourth is a grid check in the stiffest trap: halving the grid spacing
+moved the feedback work by 0.014, over the 0.01 I allowed. One more halving shows clean $h^2$ convergence and moves no
+conclusion. The ones that carry the argument:</p>
 <table class="checks">
   <tr><th>check</th><th>result</th></tr>
   <tr><td>simulated mean work and $\mathrm{Var}\,W=2\langle W\rangle$ match the exact values, three protocols</td><td class="pass">within $3\sigma$</td></tr>
@@ -160,16 +210,21 @@ fails is a prediction, kept as I wrote it. The ones that carry the argument:</p>
   <tr><td>extension: grid converges to the exact harmonic $\langle W\rangle$ as $h^2$; optimizer returns $u^*$</td><td class="pass">pass</td></tr>
   <tr><td>extension: Langevin simulator agrees with the grid at the optimum, stiff and soft traps</td><td class="pass">within $3\sigma$</td></tr>
   <tr><td>extension: REINFORCE reaches ≥ 95% of the saving, 3 seeds in each trap</td><td class="pass">pass</td></tr>
+  <tr><td>extension: the feedback dynamic program reproduces the seed's Bellman value, zero crossing and relaxed limit</td><td class="pass">pass</td></tr>
+  <tr><td>extension: Langevin simulation of the optimal feedback law agrees with the grid, stiff and soft traps</td><td class="pass">within $3\sigma$</td></tr>
+  <tr><td>extension: the best linear law never beats the dynamic program (exact on the grid)</td><td class="pass">pass</td></tr>
   <tr><td>prediction: −10 for the information engine</td><td class="miss">missed (−8.08)</td></tr>
   <tr><td>prediction: the bead moves at constant speed in any trap</td><td class="miss">failed</td></tr>
   <tr><td>prediction: the final jump stays above 0.5 in every trap</td><td class="miss">failed at $\alpha=1$ (0.46)</td></tr>
+  <tr><td>prediction: measuring the bead is worth less in a stiff trap</td><td class="miss">failed (3.53 against 0.78)</td></tr>
+  <tr><td>prediction: stiff traps reach negative work later</td><td class="miss">failed (4.85 against 6.54)</td></tr>
+  <tr><td>extension: feedback grid converged to 0.01 in the stiffest trap</td><td class="miss">0.014; fine after one more halving</td></tr>
 </table>
 
 <h2><span class="step">Next</span>Where I would push</h2>
 <ul>
-  <li><strong>Feedback in non-harmonic traps.</strong> For any translated trap the decision still does not depend on
-  $\lambda_{\rm prev}$, so the optimal feedback policy is a one-dimensional dynamic program on the grid. It would show how much
-  the best linear policy, which is exact in the harmonic trap, loses.</li>
+  <li><strong>A noisy measurement.</strong> In the harmonic trap the optimal filter is a Kalman filter. In a non-harmonic
+  trap the bead's posterior is not Gaussian, so the dynamic program has to run on a belief state.</li>
   <li><strong>A double-well trap,</strong> where dragging means pushing the bead over a barrier. This connects to the
   free-energy problem of <a href="boltzmann-generator.html">Project 2</a>.</li>
   <li><strong>Changing the stiffness</strong> instead of the position, where $\Delta F\neq0$.</li>

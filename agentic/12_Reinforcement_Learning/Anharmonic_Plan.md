@@ -44,3 +44,41 @@ translates, U(x − λ), so ΔF = 0 still holds and all the work is still dissip
   structure there (overshoots), not just a clean jump.
 - **REINFORCE still works.** It never used the harmonic structure, only the work samples. Expect ≥ 95% of the saving,
   at roughly the seed's sample cost.
+
+## Step 5 in detail: feedback (added 2026-12-17, 23:10, before any feedback code was run)
+
+The open-loop steps above are done. Notebook: 22 of 23 checks pass; the failed one is the jump prediction.
+
+**Why a 1D dynamic program is enough.** Regroup the work of one episode:
+W = Σ_k [U(x_{k−1} − λ_k) − U(x_k − λ_k)] + U(x_N − Δλ) − U(x_0). The previous trap position λ_{k−1} has dropped
+out, so the decision at step k needs only x_{k−1}. For any translated trap, the cost-to-go Φ obeys
+Φ_N(x) = U(x − Δλ), Φ_{k−1}(x) = min_u { U(x − u) + E[ −U(x' − u) + Φ_k(x') | x, u ] }, and
+W_fb = E_eq[Φ_0(x_0) − U(x_0)].
+
+**Method.** One transition matrix T = expm(Q Δt) in the trap's frame (the same Scharfetter–Gummel generator), because a
+translated trap only shifts it. Lab positions x and trap positions u live on the same lattice of spacing h, so every
+expectation is a matrix product and the minimum over u is exact among lattice positions. A forward evaluator propagates
+the bead density under any feedback law u_k(x); a law off the lattice is a mixture of the two neighbouring lattice
+positions, so the evaluator is exact for that randomized policy and can never beat the DP. That makes "best linear
+feedback ≥ DP" an exact inequality on the grid, not a hope.
+
+*Verify:* in the harmonic trap the DP reproduces the seed's Bellman values (W_fb = 5.4697 at t_f = 2, −1.035 at
+t_f = 8) after extrapolation in h; halving h changes W_fb by little; the DP never does worse than the open-loop optimum;
+Langevin simulation of the DP policy agrees with W_fb (3σ) in a stiff and a soft trap.
+
+**Predictions (written before running).**
+- **Information is worth more in a soft trap.** Measuring the bead and moving the trap onto it recovers about ⟨U⟩_eq per
+  measurement. By quadrature ⟨U⟩_eq = 0.415 at α = 0.3, 0.367 at α = 1 and 0.693 at s = 1, against 0.5 harmonic. So the
+  value of information W*_N − W_fb should be ordered stiff < harmonic (0.783) < soft.
+- **Information engine.** W_fb crosses zero at t_f = 6.54 in the harmonic trap. It should cross earlier in soft traps and
+  later in stiff ones.
+- **Fully relaxed limit** (t_f → ∞ at N = 20). Each of the N + 1 terms −U(x_k − λ_k) gives −⟨U⟩_eq, and the steering
+  moves are small (about Δλ/21), where every trap is harmonic. So W_∞ ≈ −8.08 − 21(⟨U⟩_eq − ½): about −6.3 at
+  α = 0.3, −5.3 at α = 1, −12.1 at s = 1. Expect this to be right to within 10%.
+- **The optimal law is no longer linear, but linear feedback is nearly as good:** at least 90% of the feedback gain
+  in every trap.
+- **Certainty equivalence breaks.** In the harmonic trap the feedback law, evaluated at the mean open-loop path, returns
+  the open-loop optimum exactly. In the strongest traps (α = 1, s = 1) expect a visible gap, more than 0.05 somewhere.
+- *(Added 23:18, while the feedback REINFORCE runs were in progress and before any of their results were seen.)*
+  **The seed's feedback agent still works in the stiff trap** (α = 0.3, linear law in x, started from the open-loop
+  optimum): each seed reaches at least 95% of the feedback gain W*_N − W_fb.
