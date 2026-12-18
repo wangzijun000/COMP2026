@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Three ML methods, three physics problems · Wang Zijun</title>
+<title>Three machine-learning methods for statistical physics · Wang Zijun</title>
 <link rel="stylesheet" href="style.css">
 <script>
 window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
@@ -16,62 +16,60 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fon
   <nav><a href="index.html" class=active>Home</a><a href="trap-dragging.html">Trap dragging</a><a href="boltzmann-generator.html">Boltzmann generator</a><a href="ising-snapshots.html">Ising snapshots</a><a href="workflow.html">How I worked</a></nav>
 </div></header>
 <section class="hero"><div class="inner">
-  <p class="kicker">COMP2026 · Computational Physics · Portfolio</p>
-  <h1>Three machine-learning methods, three physics problems, every answer checked</h1>
-  <p class="lede">Reinforcement learning, a generative model and unsupervised learning, each pointed at a problem in statistical physics where the exact answer can be computed.</p>
+  <p class="kicker">Wang Zijun · COMP2026 Computational Physics · Portfolio</p>
+  <h1>Three machine-learning methods for statistical physics</h1>
+  <p class="lede">Can reinforcement learning find an optimal protocol, a generative model recover free energies, and PCA identify a quantum phase transition? In each project, I used independent physics calculations to test what the algorithm learned.</p>
   
 </div></section>
 <main>
 <div class="intro">
-<p>Each project grew from a Friday agentic session of COMP2026 into a longer piece of work. They share one rule.
-Machine learning produces an answer, and something independent of the learning has to say whether that answer is right.
-For each problem I chose a version where the exact answer can still be computed: by a linear solve, a Bellman
-recursion, a quadrature, exact diagonalization, or a Fokker–Planck equation on a grid. Every result the learning produced was then compared with
-it. Where the exact answer runs out, the same comparison says how far the method can be trusted beyond it.</p>
+<p>Each project grew from a Friday agentic session of COMP2026 into a longer piece of work. Those calculations
+are exact where the physics allows. Elsewhere they are numerical benchmarks, independent simulations, or statistical
+tests over many runs, and each project page says which of its results are exact.</p>
 </div>
 
 <div class="cards">
   <a class="card" href="trap-dragging.html">
     <img src="fig/card_trap.png" alt="Optimal trap protocols: a ramp with a jump at each end, found by reinforcement learning.">
     <div class="body">
-      <span class="tag rl">Reinforcement learning</span>
+      <span class="tag rl">Project 1 · Reinforcement learning</span>
       <h3>Dragging a Brownian bead</h3>
-      <p>An agent that only sees the work it paid rediscovers the jumps of the optimal protocol. Extension: stiffer and
-      softer traps, with and without feedback, where the textbook protocol fails and there is no closed form.</p>
+      <p>An RL agent rediscovers the optimal way to drag a Brownian particle. When the trap becomes sufficiently stiff,
+      the textbook optimal protocol performs worse than simply moving at constant speed.</p>
     </div>
   </a>
   <a class="card" href="boltzmann-generator.html">
     <img src="fig/card_bg.png" alt="Densities of a normalizing flow in a double-well potential.">
     <div class="body">
-      <span class="tag gen">Generative models</span>
+      <span class="tag gen">Project 2 · Generative models</span>
       <h3>A Boltzmann generator across a barrier</h3>
-      <p>A normalizing flow samples both wells of a double well and recovers $\Delta F$ by exact reweighting, once its
-      infinite-variance weights are made honest; trained at one temperature, it predicts $\Delta F$ from $T=0.5$ to 2.5.
-      Extension: over 100 runs, the error bars hold for $\ln Z$ up to 8 dimensions and for $\Delta F$ up to 16, and a
-      safety net mixed in through the flow does not help, because the flow's density drops steeply near the edge of a
-      well.</p>
+      <p>A normalizing flow learns to sample two wells separated by a high energy barrier. In eight dimensions, the
+      sampler with the higher effective sample size gives substantially less reliable error bars.</p>
     </div>
   </a>
   <a class="card" href="ising-snapshots.html">
     <img src="fig/card_ising.png" alt="Measurement snapshots of a transverse-field Ising chain at three fields.">
     <div class="body">
-      <span class="tag unsup">Unsupervised learning</span>
+      <span class="tag unsup">Project 3 · Unsupervised learning</span>
       <h3>A quantum phase transition in snapshots</h3>
-      <p>PCA on measurement snapshots recovers the magnetization: symmetry fixes the Fourier basis, and ferromagnetic
-      correlations put the uniform mode on top. The Binder cumulant, which PCA cannot see, locates $h_c$. Extension: after a sudden quench, the fraction of fully polarized
-      snapshots is the Loschmidt echo, and catching its cusp on a longer chain costs ten times more shots every seven
-      sites.</p>
+      <p>PCA discovers the magnetization of a quantum Ising chain from measurement snapshots. After a quench, the
+      snapshots also measure the return probability, which signals a dynamical phase transition in long chains. PCA alone
+      cannot reveal it.</p>
     </div>
   </a>
 </div>
 
 <div class="intro">
 <h2 style="font-family: var(--serif); margin-top: 2.5rem;">How to read these pages</h2>
-<p>Each page follows the same order. It states the question, says what the exact answer is and why it can be computed,
-treats the machine-learning method as a box with an input and an output, shows the results, and ends with the checks
-that make me believe them. Predictions written before running are marked as such, including the ones that failed. The
-notebooks and code are on <a href="https://github.com/wangzijun000/COMP2026">GitHub</a>, and every number on these
-pages comes from them. <a href="workflow.html">How I worked</a> describes how I used coding agents to do it.</p>
+<p>Each page follows the same order. It states the question and says how an independent benchmark can be obtained.
+It explains what the machine-learning method takes as input, what it learns, and what it returns, then shows the
+results.
+It ends with the checks that make me believe them, the conclusions, and where I would push next. Predictions written
+before running are marked as such, including the ones that failed.</p>
+<p><a href="workflow.html">How I worked</a> describes how I used coding agents and verified the results, and three
+times I had to reconsider an answer.</p>
+<p>The notebooks, plan files and code are on <a href="https://github.com/wangzijun000/COMP2026">GitHub</a>, and every
+number on these pages comes from them.</p>
 </div>
 
 

@@ -18,87 +18,125 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fon
 <section class="hero"><div class="inner">
   <p class="kicker">Method</p>
   <h1>How I worked with coding agents</h1>
-  <p class="lede">Plan in a markdown file, write the prediction before running, and do not trust a number until it has been compared with an exact one.</p>
+  <p class="lede">Plan in a markdown file, write the prediction before running, and do not trust a number until an independent calculation agrees with it.</p>
   
 </div></section>
 <main>
 <article>
 
-<h2><span class="step">Principle</span>The architect decides what counts as right</h2>
-<p>The course put it as: be the architect, and let the agent be the contractor. The agent wrote most of the code. The
-decisions about what to compute, and how to tell whether the result was right, stayed with me. Three habits kept it
-that way.</p>
+<h2><span class="step">1 · Problems</span>How I chose the problems</h2>
+<p>Each project grew from a Friday agentic session of COMP2026. In all three, what the algorithm learns can be tested
+by a calculation that does not use the algorithm, and I chose the extensions so that this stayed true. In the seed
+problems the independent calculation is often exact: the optimal protocol of a harmonic trap, a one-dimensional
+quadrature for the double well, the free-fermion solution of the Ising chain.</p>
+<p>The extensions go where the exact answer runs out. In traps that are not harmonic there is no closed form, and a
+Fokker–Planck equation on a grid takes its place. In up to 32 dimensions the exact $\ln Z$ and $\Delta F$ are still
+known, but no grid can map the weights, so only repeated runs can test the error bars. After a quench, exact evolution
+reaches only 14 spins, and a free-fermion formula, checked against it, reaches further.</p>
 
-<h3>1. Plan in a file, with the verification written down first</h3>
-<p>Each project started from a markdown brief that broke the work into steps. For every step the brief said what would
-verify it before the next step began. The agent was pointed at that file and held to its structure. The extensions
-have their plans in the repository, each part timestamped before the code for it ran:
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Project 1</a>,
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Project 2</a>,
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Extension_Plan.md">Project 3</a>.</p>
-
-<h3>2. Choose problems with an exact counterpart, and check every number against it</h3>
-<p>The three seed notebooks run 113 automated checks between them (49, 27 and 37), and all of them pass. The extension of
-Project 1 adds 51, of which 47 pass; three of the four that fail are predictions, kept as written, and the fourth is a grid check that one more halving of
-the grid settled. The extension of Project 2 adds 35, of which 25 pass; nine of the ten failures are predictions, and the
-tenth is a stricter test of honest error bars, not in the plan, that the best sampler also fails. The extension of
-Project 3 adds 40, of which 35 pass; all five failures are predictions. A check compares a
-learned or simulated number with an exact one: a closed form, a linear solve, a Bellman recursion, a quadrature, exact
-diagonalization, a free-fermion formula, or a Fokker–Planck grid. Monte Carlo checks use their own error bars, and the error bars themselves are
-tested where that is possible: z-scores over independent seeds, coverage over 100 runs, $\chi^2$ over a sweep, bootstrap.</p>
-
-<h3>3. Write the prediction before running, and keep the ones that fail</h3>
-<p>A prediction written after the fact can always be made to fit. Written before, it turns a surprise into information.</p>
-<p>The predictions in the extensions were derived for these projects: symmetry arguments, hand calculations, and
-guesses about which effect dominates. No literature search came before them, and the papers now cited next to them
-were checked only afterwards. Only one leaned on a paper, and it failed because I applied a result about the
-long-distance correlator to $\langle m^2\rangle$. Two leaned on ten preliminary runs from a second implementation of
-the sampler, and both failed. Some predictions are exact consequences of symmetry that only a bug
-could break. All of those pass, which flatters the count. The estimates and the guesses are the real tests, and every
-failed prediction is one of them. These are the ones that failed or needed a correction, and what replaced them:</p>
-<table class="checks">
-  <tr><th>prediction or assumption</th><th>outcome</th><th>what replaced it</th></tr>
-  <tr><td>Slow feedback dragging tends to $\langle W\rangle\to-N/2=-10$ (Project 1)</td><td class="miss">missed: −8.08</td>
-      <td>The trap inherits the bead's random walk and must still end at $\Delta\lambda$. A hand-derived closed form matches the solver to six digits.</td></tr>
-  <tr><td>Why REINFORCE got one coefficient wrong, as the brief explained it (Project 1)</td><td class="miss">failed its test</td>
-      <td>Nearly collinear features. Started at the optimum the coefficient stays put, and the drift follows the predicted ridge (correlation 0.93).</td></tr>
-  <tr><td>A solver's ground state is the ground state (Project 3)</td><td class="miss">trap</td>
-      <td>Deep in the ferromagnet ($h=0.05$ at $L=12$) the solver returns a symmetry-broken mix. The energy check cannot see it; only the parity can.</td></tr>
-  <tr><td>A healthy sample ESS means honest error bars (Project 2)</td><td class="miss">false</td>
-      <td>Every pure flow has infinite-variance weights. A 5% defensive mixture bounds them; over 100 runs in 2D its intervals contain the exact $\ln Z$ 92 times, against 63 for the pure flow.</td></tr>
-  <tr><td>The Langevin simulator agrees with the Fokker–Planck grid in a stiff trap (Project 1 extension)</td><td class="miss">5σ off at first</td>
-      <td>The time step was too coarse where the force is large. Refining both sides showed them converging to the same value, and the step now scales with the stiffness.</td></tr>
-  <tr><td>The final jump stays above 0.5 in every trap (Project 1 extension)</td><td class="miss">failed at $\alpha=1$: 0.46</td>
-      <td>Doubling the number of steps shows the jump persists, at about 0.3 in the continuum. It shrinks with stiffness; the threshold was too generous.</td></tr>
-  <tr><td>Measuring the bead is worth less in a stiff trap (Project 1 extension)</td><td class="miss">backwards: 3.53 against 0.78</td>
-      <td>I reasoned from the fully relaxed limit, which does hold. At short times feedback mainly removes the cost of not knowing where the bead is, and that cost is largest in a stiff trap.</td></tr>
-  <tr><td>Stiff traps reach negative work later (Project 1 extension)</td><td class="miss">sooner: 4.85 against 6.54</td>
-      <td>A stiff trap relaxes faster, so it approaches its shallower limit sooner. The crossing depends on the rate, not only on the limit.</td></tr>
-  <tr><td>A Student-t latent component, whose weights are bounded, keeps $\ln Z$ honest up to $d=16$ (Project 2 extension)</td><td class="miss">failed: $-1.83$ at $d=8$</td>
-      <td>The large weights do not come from the far tails. The flow's density drops by $e^{16}$ near the edge of well B, and anything pushed through the flow inherits the drop.</td></tr>
-  <tr><td>The Pareto $\hat k$ diagnostic separates finite from infinite variance (Project 2 extension)</td><td class="miss">failed</td>
-      <td>It changed with the dimension, not with the sampler. A better sign is a mixture whose ESS falls far below the pure flow's in the same seed: one of its defensive samples has found a weight the flow never reaches.</td></tr>
-  <tr><td>A Gaussian adapted to the flow's samples gains 0.05 in ESS at $d=16$ (Project 2 extension)</td><td class="miss">0.031</td>
-      <td>Its mean z-scores stay in the band, but they spread by 1.53 where honest error bars give 1. Over 100 runs its $\ln Z$ intervals hold 91 times at $d=8$ and 84 at $d=16$, where honest ones give 95: better, not honest.</td></tr>
-  <tr><td>With the safety net, the flow's $\Delta F$ is biased high at $T=2.5$ and its zero crossing lies above $T^*=2$ (Project 2 extension)</td><td class="miss">failed: $-0.11$; $1.9977\pm0.0034$</td>
-      <td>Both leaned on ten runs of a second implementation of the sampler on the same flow. Over 50 runs the error bars pass the coverage test up to $T=2.5$; the two results differ by about two standard errors, which a fluctuation in ten runs can explain.</td></tr>
-  <tr><td>After a quench into the ferromagnet, $k=0$ stays PCA's top mode and $\langle m^2\rangle$ stays above its start (Project 3 extension)</td><td class="miss">failed from $t=1.77$</td>
-      <td>Correlations turn negative at $r\ge3$ at the same time for every chain length, so the effect is in the bulk; the ring picks the longest wavelength to show it. Why they turn negative is still open.</td></tr>
-  <tr><td>$\langle m^2\rangle$ has its first minimum within 20% of the first cusp time (Project 3 extension)</td><td class="miss">21% early</td>
-      <td>The argument was about the long-distance correlator, and that one does dip at the cusp time; $\langle m^2\rangle$ also averages short distances.</td></tr>
-  <tr><td>Snapshot PCA stays within shot noise after that quench (Project 3 extension)</td><td class="miss">$\chi^2/\text{dof}=2.86$</td>
-      <td>With a degenerate $\pm k$ pair on top, the sample's first eigenvalue is the larger of two noisy estimates, so it is biased up. The unbiased estimator gives 1.16.</td></tr>
-  <tr><td>The echo at $L=14$ stays above $10^{-3}$, measurable with $10^4$ shots (Project 3 extension)</td><td class="miss">$3.1\times10^{-4}$</td>
-      <td>One momentum, 1.7° from the critical one, sets a deeper dip just before the cusp time.</td></tr>
-</table>
-
-<h2><span class="step">Tools</span>What I used</h2>
-<p>Claude Code for most of the code and for building the notebooks from scripts, so that every figure can be regenerated.
-Python with NumPy, SciPy and PyTorch (autograd for the flow and for the Fokker–Planck answer key). Plain HTML and CSS
-for this site, built by a short script and served by GitHub Pages.</p>
+<h2><span class="step">2 · Agents</span>How I used coding agents</h2>
+<p>The course put it this way: be the architect, and let the agent be the contractor. Each project started from a
+markdown brief that broke the work into steps and said, for every step, what would verify it before the next step
+began. The agent was pointed at that file and held to its structure. Each extension had a plan file of the same kind,
+with its predictions written before the code for them ran.</p>
+<p>I used Claude Code to implement simulations and build reproducible notebooks. I also used ChatGPT to learn the
+physics, to discuss suggestions for additional calculations, and to reproduce selected calculations independently. My
+role was to decide which directions to pursue, to examine the reasoning behind the results, and to determine what
+conclusions the evidence supported.</p>
 <p>The extensions of Projects 2 and 3 ran as two agents in parallel, each working from its own plan file. Before
 putting either on this site I checked its plan's timestamps against the files it produced, reran its notebook, and
 compared the check counts with what it reported.</p>
+
+<h2><span class="step">3 · Verification</span>How I verified the results</h2>
+<p>Every result a learning algorithm produced was compared with a calculation that does not use it. These are the
+kinds of calculation, and where each one is used:</p>
+<div class="tablewrap"><table class="data text">
+  <tr><th>independent calculation</th><th>kind</th><th>used for</th></tr>
+  <tr><td>exact solutions of the harmonic trap</td><td>analytical benchmark</td><td>the optimal protocol, the feedback optimum and the long-time limit of feedback dragging (Project 1)</td></tr>
+  <tr><td>Jordan–Wigner free fermions</td><td>exact solution</td><td>the Ising ground-state energy and the Loschmidt echo (Project 3)</td></tr>
+  <tr><td>Bellman recursion and Fokker–Planck equation on a finite grid</td><td>numerical benchmark</td><td>the optima in traps that are not harmonic (Project 1)</td></tr>
+  <tr><td>quadrature and exact diagonalization</td><td>numerical benchmark</td><td>$\ln Z$ and $\Delta F$ (Project 2); the wavefunction and its evolution up to $L=14$ (Project 3)</td></tr>
+  <tr><td>independent Langevin simulation</td><td>independent simulation</td><td>the grid answers and the optimal feedback policies (Project 1)</td></tr>
+  <tr><td>coverage and $\chi^2$ over repeated runs</td><td>statistical validation</td><td>the generator's error bars (Project 2); snapshot estimates (Project 3)</td></tr>
+</table></div>
+<p>Each comparison is an automated check in a notebook:</p>
+<div class="tablewrap"><table class="data">
+  <tr><th>Project</th><th>Seed checks</th><th>Extension checks passed</th></tr>
+  <tr><td>Trap dragging</td><td>49/49</td><td>47/51</td></tr>
+  <tr><td>Boltzmann generator</td><td>27/27</td><td>25/35</td></tr>
+  <tr><td>Ising snapshots</td><td>37/37</td><td>35/40</td></tr>
+</table></div>
+<p>The checks are of two kinds. A numerical accuracy test asks whether the code reproduces a known number to a stated
+tolerance, and a failure there means a bug or a grid that is too coarse. A scientific prediction is written in a plan
+file before the code runs, since a prediction written afterwards can always be made to fit. Some predictions are exact
+consequences of symmetry that only a bug could break. All of those pass, which flatters the count. The estimates and the
+guesses are the real tests.</p>
+<p>Of the 19 extension checks that fail, 17 are predictions of that kind. A failed prediction is a finding in its own
+right: it shows where my picture of the physics was wrong. The other two are a grid check in Project 1, which one more
+halving of the grid settled, and a stricter test of the error bars in Project 2, added after the plan, which even the
+best sampler fails. Each project page lists its failed predictions.</p>
+
+<h2><span class="step">4 · Three cases</span>Three times I had to reconsider an answer</h2>
+<h3>Project 1: where a measurement is worth most</h3>
+<p>When the bead has fully relaxed, measuring it and moving the trap onto it recovers about $\langle U\rangle_{\rm eq}$
+per measurement: 0.367 in the stiffest trap, against 0.5 in the harmonic one. From that I predicted in the plan that
+observing the bead would be worth less in stiff traps. The grid Bellman solution, confirmed by a Langevin simulation
+of its policy, gave the opposite: 3.53 in the stiffest trap against 0.78 in the harmonic one. The relaxed limit itself
+holds, within 9% in every trap, so the reasoning was right about the wrong regime. At a drag time of 2, a blind protocol
+pays the energy averaged over a bead it cannot see, and in a stiff trap that average is dominated by the $y^4$ tail.
+Feedback removes most of that penalty.</p>
+<h3>Project 2: what ten runs could not show</h3>
+<p>Ten runs per dimension made a Gaussian safety net fitted to the flow's own samples look like the best sampler: at
+$d=16$ its effective sample size led the fixed Gaussian's by 0.031, and its mean z-scores sat inside the band that
+accurate error bars give. What bothered me was the spread. Pooled over $d=8$ and 16, its twenty z-scores scattered by
+1.53, where accurate error bars give about 1. So I reran the samplers 100 times per dimension and counted how often each
+$\pm2\sigma$ interval contained the exact $\ln Z$, with 90 as the pass line. At $d=16$ the fitted Gaussian's did 84
+times: its error bars were too small, as the spread had suggested. At $d=8$ it did 91 times and passed, which the
+spread had not predicted, and its lead in effective sample size shrank to within 0.025 at every $d$.</p>
+<h3>Project 3: what symmetry does not decide</h3>
+<p>In every ground state, PCA's top component in the ferromagnet was the uniform mode, $k=0$. A short-time expansion
+said that ferromagnetic correlations would build after a quench into the ferromagnet, so I predicted that $k=0$
+would stay on top. The mean squared magnetization did rise first, then fell below where it started, and from $t=1.77$
+the top component was a pattern with one up domain and one down domain around the ring. The symmetry argument still
+held exactly, so PCA was still computing the structure factor; only the ranking had changed. The correlations turn
+negative at distances of three sites and more, at the same time in chains of 8 to 14 sites, so the effect belongs to
+the bulk and the ring only decides which wavelength shows it. Why they turn negative is still open.</p>
+
+<h2><span class="step">5 · Lessons</span>What I learned</h2>
+<p>Mostly, how to decide whether a computed number deserves to be believed.</p>
+<p><strong>A prediction written down first turns a wrong intuition into a located error.</strong> Both my reasoning about
+stiff traps and my reasoning about the quench came from a limit, a fully relaxed bead or a ground state, applied outside
+it. Because each was written down, its failure pointed at the step of my reasoning that was wrong.</p>
+<p><strong>A check is worth what it can rule out.</strong> Before trusting a check, I ask which wrong answer would also
+pass it. In Project 2 the flow's effective sample size looked healthy while its weights had infinite variance; in the
+seed of Project 3, as the course brief warned, a ground-state energy right to $10^{-14}$ came with a state of the wrong
+symmetry. The useful check is the one the likely failure would break: the parity, the grid integral of $p^2/q$, the
+coverage over many runs.</p>
+<p><strong>An error bar is a result too, and it needs its own test.</strong> A single run computes its error bar from
+the same samples as its estimate, so when the variance is infinite, or barely finite, both can be wrong together. The
+direct test is to repeat the whole calculation and count how often the interval contains the exact value. Until the
+100-run test in Project 2, I read a mean z-score near zero as proof that the error bars were right. Ten repetitions
+showed that the estimates were centred; it took a hundred to show that the error bars were too small.</p>
+<p><strong>Trust extends outward from an exact case.</strong> Where no exact answer exists, I first make the benchmark
+reproduce one where it does, and only then use it beyond. The Bellman recursion on the Fokker–Planck grid reproduces the
+harmonic value 5.4697 before it is used in stiff traps; the free-fermion echo matches exact diagonalization to $8\times10^{-13}$ for
+$L\le14$ before it is used at $L=1000$.</p>
+<p><strong>Find out what limits the answer before collecting more data.</strong> In locating $h_c$, more shots shrank a
+1% error bar around a crossing that sat 2.8% low; the limit was system size. After a quench, a longer chain sharpens the
+transition but makes the snapshots that show it exponentially rare. More data of the same kind does not remove a
+systematic error.</p>
+<p>The tools changed where the effort went. Claude Code produced working simulations quickly, and ChatGPT could
+reproduce a calculation independently, but neither could tell me whether a result was right. Deciding what to compare
+against, how many runs a claim needs, and what the evidence supports stayed with me. Most of what I learned in these
+projects was about making those decisions.</p>
+
+<h2><span class="step">Tools</span>Tools, plans and slides</h2>
+<p>Claude Code and ChatGPT, used as described above. Python with NumPy, SciPy and PyTorch (autograd for the flow and for
+the Fokker–Planck answer key). Plain HTML and CSS for this site, built by a short script and served by GitHub Pages.</p>
+<p>The plan files record each prediction with the reasoning behind it, and every later addition carries a timestamp:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Project 1</a>,
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Project 2</a>,
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Extension_Plan.md">Project 3</a>.</p>
 <p>The ten-minute talk on Project 1 from December 8 is here as <a href="files/talk/index.html">slides</a>
 (<a href="files/talk/Optimal_Trap_Dragging_slides.pdf">PDF</a>).</p>
 

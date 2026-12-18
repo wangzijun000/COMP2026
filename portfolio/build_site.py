@@ -12,11 +12,12 @@ DOCS = HERE.parent / 'docs'
 REPO = 'https://github.com/wangzijun000/COMP2026'
 
 PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
-    ('index', 'Home', 'Three ML methods, three physics problems',
-     'COMP2026 · Computational Physics · Portfolio',
-     'Three machine-learning methods, three physics problems, every answer checked',
-     'Reinforcement learning, a generative model and unsupervised learning, each pointed at a problem in '
-     'statistical physics where the exact answer can be computed.'),
+    ('index', 'Home', 'Three machine-learning methods for statistical physics',
+     'Wang Zijun · COMP2026 Computational Physics · Portfolio',
+     'Three machine-learning methods for statistical physics',
+     'Can reinforcement learning find an optimal protocol, a generative model recover free energies, and PCA '
+     'identify a quantum phase transition? In each project, I used independent physics calculations to test what '
+     'the algorithm learned.'),
     ('trap-dragging', 'Trap dragging', 'Optimal trap dragging',
      'Project 1 · Reinforcement learning',
      'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',
@@ -41,8 +42,8 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
     ('workflow', 'How I worked', 'How I worked with agents',
      'Method',
      'How I worked with coding agents',
-     'Plan in a markdown file, write the prediction before running, and do not trust a number until it has been '
-     'compared with an exact one.'),
+     'Plan in a markdown file, write the prediction before running, and do not trust a number until an independent '
+     'calculation agrees with it.'),
 ]
 
 TEMPLATE = """<!DOCTYPE html>
