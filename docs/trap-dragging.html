@@ -103,6 +103,23 @@ optimum. Both the answer key and the agent have to cope with that. The plan, wit
 the predictions, was committed before any code ran:
 <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
 
+<div class="callout">
+  <p class="label">What I found</p>
+  <ul>
+    <li><strong>The textbook protocol does not transfer.</strong> In a stiff trap it captures only 23% of the available
+    saving at $\alpha=0.3$, and at $\alpha=1$ it does worse than dragging at constant speed.</li>
+    <li><strong>Measuring the bead makes up for it.</strong> With feedback, the stiff trap at $\alpha=1$ costs 5.83 instead of
+    9.36, less than the harmonic trap without feedback (6.25). A measurement is worth most where the trap is stiffest:
+    3.53, against 0.78 in the harmonic trap.</li>
+    <li><strong>A simple law is enough.</strong> The optimal feedback law is curved and at $\alpha=1$ even jumps, but the best
+    linear law keeps 98.7–99.7% of the gain in every trap.</li>
+    <li><strong>The RL agent needs no formula.</strong> With and without feedback, REINFORCE recovers 97–99% of what the
+    exact answer on the grid allows, from work samples alone.</li>
+  </ul>
+  <p>Three of my written predictions failed. Each failure is explained and tested below, and listed in the verdict at the
+  end.</p>
+</div>
+
 <h3>A new answer key: Fokker–Planck on a grid</h3>
 <p>On a fixed grid the Fokker–Planck equation becomes a master equation between neighbouring cells. I used
 Scharfetter–Gummel rates, which obey detailed balance with $e^{-U}$ exactly and stay bounded where the force is large.
