@@ -27,9 +27,9 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'Project 2 · Generative models',
      'Crossing a free-energy barrier with a normalizing flow',
      'A particle in a double well stays in one well for thousands of relaxation times. A normalizing flow '
-     'samples both wells at once, and its exact density turns every sample into an unbiased reweighting estimate '
-     'of the free-energy difference, provided the weights are honest. The extension tests safety nets shaped by the '
-     'flow in up to 32 dimensions.'),
+     'samples both wells at once, and its exact density turns every sample into a reweighting estimate of the '
+     'free-energy difference, at the temperature it was trained at and away from it. The extension asks when the '
+     'error bar on that estimate can be trusted, over 100 runs per setting and in up to 32 dimensions.'),
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
      'Finding a quantum phase transition in snapshots, without being told the order parameter',

@@ -13,6 +13,8 @@
 !bg_ext.py
 !run_ext.py
 !build_ext_nb.py
+!run_more.py
+!summarize_more.py
 !ext_results/
 !ext_results/*.pt
 !ext_results/*.npz

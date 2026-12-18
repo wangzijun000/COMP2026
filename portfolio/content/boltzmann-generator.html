@@ -1,134 +1,186 @@
 <article>
 
-<h2><span class="step">The question</span>How different are the two wells, in free energy?</h2>
+<div class="part"><span>Part I</span>Learning the equilibrium distribution</div>
+
+<h2><span class="step">1 · The physics</span>Which well does the particle prefer?</h2>
 <p>A Brownian particle moves in the plane with the potential</p>
 <p>$$E(x,y) = a\,(x^2-1)^2 + c\tanh x + \tfrac12\,e^{-\lambda\tanh x}\,y^2,\qquad a=8,\ c=1,\ \lambda=1,\ k_BT=1 .$$</p>
 <p>Along $x$ it is a double well with a barrier of about $8\,k_BT$. Well A ($x&lt;0$) is lower in energy and stiff in $y$.
-Well B is higher by about $1.5\,k_BT$ but soft in $y$, so it carries more entropy. The free-energy difference
-$\Delta F = F_B - F_A$ is therefore not the energy difference, and the question is what it is.</p>
-<p>The standard tool fails here. A Langevin simulation samples the right distribution eventually, but crossings of
-an $8\,k_BT$ barrier are so rare that after 20 relaxation times about 3% of walkers started in A have reached B,
-and about 95% of those started in B are still there. The true occupation of B is 32%.</p>
-
+Well B is higher by about $1.5\,k_BT$ but soft in $y$, so it carries more entropy. At fixed $x$ the $y$ mode is Gaussian
+and can be integrated out, which leaves the free-energy profile</p>
+<p>$$F(x) = a\,(x^2-1)^2 + \big(c-\tfrac12\lambda T\big)\tanh x + \text{const}.$$</p>
+<p>Energy tilts the profile toward A and entropy toward B, with a weight that grows with temperature. At $T=1$ energy
+wins and $\Delta F = F_B-F_A = 0.7437$. At $T^*=2c/\lambda=2$ the two tilts cancel and $\Delta F=0$ exactly. A
+one-dimensional quadrature gives $\ln Z$, $\Delta F$ and the occupation of B (32% at $T=1$) at any temperature, so
+every estimate below can be graded.</p>
 <figure class="wide">
   <img src="fig/bg_c04_0.png" alt="Left: contour plot of the potential, with a stiff well A and a wide well B. Right: the free-energy profile F(x) at four temperatures.">
   <figcaption>The potential (left) and the free-energy profile $F(x)$ after integrating out $y$ (right). The entropy of
   the soft $y$ mode tilts $F(x)$; at $T^*=2$ the two tilts cancel and $\Delta F=0$ exactly.</figcaption>
 </figure>
+<p>The standard tool fails here. A Langevin simulation samples the right distribution eventually, but crossings of
+an $8\,k_BT$ barrier are so rare that after 20 relaxation times about 3% of walkers started in A have reached B,
+and about 95% of those started in B are still there.</p>
+<p>This page asks one question: <strong>can a normalizing flow give free energies we can trust?</strong> Part I asks
+whether it gets the number right, at the temperature it was trained at and away from it. Part II asks when its error
+bar can be believed, in two dimensions and in up to 32. Sections 1–3 and the method of Section 5 come from the seed
+notebook. Section 4, the tests over many runs in Section 5 and most of Section 6 come from the extension, whose plan and
+predictions were written before the code for each part ran:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Extension_Plan.md</a>.</p>
 
-<h2><span class="step">The exact answer</span>Why this problem can be graded</h2>
-<p>At fixed $x$ the $y$ mode is Gaussian, so integrating it out leaves a one-dimensional integral. That gives
-$\ln Z$, $\ln Z_A$, $\ln Z_B$ and $\Delta F = 0.7437$ at $T=1$ to quadrature precision. In two dimensions the
-flow's own density can also be evaluated on a grid, so for any trained flow the exact $\mathrm{KL}(q\|p)$,
-$\mathrm{KL}(p\|q)$ and $\int p^2/q$ are available. That last integral decides whether the importance weights have
-finite variance at all.</p>
-
-<h2><span class="step">The method</span>A sampler that knows its own probabilities</h2>
-<p>A <strong>Boltzmann generator</strong> (Noé, Olsson, Köhler and Wu, <em>Science</em> 365, eaaw1147, 2019) is a normalizing
-flow $\mathbf r = f_\theta(\mathbf z)$ from a latent Gaussian to configurations. I wrote it as RealNVP with eight
-affine coupling layers. Because $f_\theta$ is invertible, every sample comes with its exact density $q_\theta(\mathbf r)$, and
-reweighting by $w = e^{-\beta E}/q_\theta$ turns an imperfect flow into exact averages:</p>
+<h2><span class="step">2 · The method</span>A sampler that knows its own probabilities</h2>
+<p>A <strong>Boltzmann generator</strong> (Noé, Olsson, Köhler and Wu, <em>Science</em> 365, eaaw1147, 2019) takes a
+Gaussian random vector $\mathbf z$ and returns a configuration $\mathbf r=f_\theta(\mathbf z)$, together with the exact
+probability density $q_\theta(\mathbf r)$ of having produced it. The second output is what makes it useful. Because
+$f_\theta$ is invertible, the density follows from the change of variables,</p>
+<p>$$\log q_\theta(\mathbf r)=\log\mathcal N(\mathbf z;0,I)-\log\Big|\det\frac{\partial f_\theta}{\partial\mathbf z}\Big| .$$</p>
+<p>I built $f_\theta$ as RealNVP: eight affine coupling layers. Each leaves half of the coordinates unchanged and uses
+them to scale and shift the other half, so its Jacobian is triangular and the determinant is the product of the scales.
+The scales and shifts come from a small network, two hidden layers of 32 tanh units, and each log-scale is
+soft-clamped to $|s|&lt;2$.</p>
+<p>With the exact density, reweighting by $w=e^{-\beta E}/q_\theta$ turns samples from an imperfect flow into
+estimates for the true distribution:</p>
 <p>$$Z = \mathbb E_q[w],\qquad \Delta F = -T\ln\frac{\sum_{B} w}{\sum_{A} w}.$$</p>
-<p>Training only controls the variance of the estimate, not its bias. The flow can be trained in two ways, and each
-fails in its own way.</p>
+<p>The better the flow, the fewer samples this takes. The usual measure is the effective sample size, as a fraction of
+the $N$ samples drawn:</p>
+<p>$$\mathrm{ESS}=\frac{\big(\sum_i w_i\big)^2}{N\sum_i w_i^2}.$$</p>
+<p>It is 1 when all weights are equal, which happens only if $q=p$, and it falls as a few samples come to carry most of
+the weight. For large $N$ it tends to $1/\int p^2/q$. I call it the sample ESS, because it is computed from the samples
+drawn: a large weight that no sample has hit does not lower it. Section 5 comes back to this.</p>
+<p>The flow can be trained in two ways, and each punishes a different mistake.</p>
+<ul>
+  <li><strong>From the energy (reverse KL).</strong> Minimize the variational free energy
+  $\beta F_q=\mathbb E_q[\beta E+\log q]$, which equals $-\ln Z+\mathrm{KL}(q\|p)$. No data are needed. The loss
+  punishes mass where $p$ is small, but it is an average over the flow's own samples, so it cannot see mass that is
+  missing.</li>
+  <li><strong>From data (forward KL).</strong> Maximize the likelihood of samples from $p$, which minimizes
+  $\mathrm{KL}(p\|q)$. The loss punishes missing the data, and copies whatever proportions the data have.</li>
+</ul>
 
-<h2><span class="step">Results</span>Two ways to fail, and their combination</h2>
+<h2><span class="step">3 · Training</span>What should the flow learn from?</h2>
 <figure class="wide">
   <img src="fig/bg_c26_0.png" alt="Four density panels: exact p with mass 0.322 in B; reverse-KL flow with no mass in B; forward-KL flow with mass 0.5 in B; Boltzmann generator with mass 0.325 in B.">
   <figcaption>From left: the exact density, the flow trained on the energy alone, the flow trained on Langevin data alone, and
   the Boltzmann generator (data first, then energy). Titles give the mass each puts in well B.</figcaption>
 </figure>
 <ul>
-  <li><strong>Energy alone (reverse KL) collapses into one well.</strong> The loss $\beta F_q=\mathbb E_q[\beta E+\log q]$ is an
-  expectation over the flow's own samples, so a well with no samples is invisible to it. I predicted the converged loss
-  before training: if the flow becomes $p$ restricted to A, then $\beta F_q = -\ln Z_A$. It converged to
-  $-0.15766 \pm 0.00010$ against the predicted $-0.15856$, and the grid puts $3\times10^{-6}$ of its mass in B.</li>
-  <li><strong>Data alone (forward KL) learns the wrong ratio.</strong> The Langevin data are 50/50 between the wells because the
-  walkers never cross, so the flow puts 0.500 in B, against the Boltzmann value of 0.322. Read off the flow directly,
-  $\Delta F \approx 0$. Reweighting, which needs the exact $q$, moves it to $0.7442 \pm 0.0046$.</li>
+  <li><strong>Energy alone collapses into one well.</strong> A well with no samples is invisible to the loss. I predicted
+  the converged loss before training: if the flow becomes $p$ restricted to A, then $\beta F_q = -\ln Z_A$. It converged
+  to $-0.15766 \pm 0.00010$ against the predicted $-0.15856$, and the grid puts $3\times10^{-6}$ of its mass in B.</li>
+  <li><strong>Data alone learns the wrong ratio.</strong> The Langevin walkers never cross, so the data are 50/50
+  between the wells and the flow puts 0.500 in B, against the Boltzmann value of 0.322. Read off the flow directly,
+  $\Delta F \approx 0$. Reweighting moves it to $0.7442 \pm 0.0046$.</li>
   <li><strong>Both in sequence fix both.</strong> Fine-tuning the data-trained flow with the energy loss moves its mass in B
-  from 0.500 to 0.325, and lowers both KL divergences.</li>
+  from 0.500 to 0.325, and lowers both KL divergences. This is the Boltzmann generator used from here on.</li>
 </ul>
-
-<h2><span class="step">The hard part</span>Are the error bars honest?</h2>
-<p>An importance-sampling error bar means something only if the weights have finite variance, that is, if
-$\int p^2/q &lt; \infty$. On the grid this integral can be computed. For every pure flow it grew by more than ten orders
-of magnitude as the grid was extended from $|y|&lt;8$ to $|y|&lt;16$: the variance is infinite. The flow's Gaussian tails
-in $y$ are too narrow, so the rare large weights sit where no sample ever goes, and the sample ESS looks healthy
-precisely because it never sees them.</p>
-<p>The fix is <strong>defensive importance sampling</strong> (Hesterberg, Technometrics 37, 185, 1995): draw 5% of the
-samples from a broad Gaussian. That bounds the
-weights, makes $\int p^2/q$ converge (ESS 0.937, equal to the grid value), and makes the error bars mean what they say.
-I tested this with ten independent seeds: honest error bars give z-scores with mean 0 and spread 1.</p>
-<div class="stats">
-  <div class="stat"><div class="num">0.7437</div><div class="what">exact $\Delta F$ (quadrature)</div></div>
-  <div class="stat"><div class="num blue">0.7467 ± 0.0041</div><div class="what">Boltzmann generator, $+0.75\sigma$</div></div>
-  <div class="stat"><div class="num green">0.935</div><div class="what">ESS of the generator with the mixture</div></div>
-  <div class="stat"><div class="num orange">−1.64</div><div class="what">mean z-score of the pure flow's $\ln Z$: biased low</div></div>
-</div>
 <figure class="wide">
   <img src="fig/bg_c26_1.png" alt="Left: training curves of the variational free energy. Right: free-energy profile, exact curve with forward-KL and Boltzmann-generator estimates.">
-  <figcaption>Left: the reverse-KL loss sits on the one-well bound $-\ln Z_A$ (Step 3) until data show it the second well.
+  <figcaption>Left: the reverse-KL loss sits on the one-well bound $-\ln Z_A$ until data show it the second well.
   Right: the free-energy profile. The data-trained flow has both minima at the same depth (the 50/50 data ratio); the
   reweighted Boltzmann generator lies on the exact curve.</figcaption>
 </figure>
+<p>The same flow also works as the proposal of an exact Markov chain (independence Metropolis): it switched wells
+158,198 times in 400,000 steps, and its $\Delta F$ from counting wells, $0.7397 \pm 0.0037$, agrees with the exact value.</p>
 
-<h2><span class="step">Further</span>Beyond the grid, and the flow as an MCMC proposal</h2>
-<p><strong>Independence Metropolis.</strong> The same flow can propose fresh, independent configurations for an exact Markov
-chain. The chain switched wells 158,198 times in 400,000 steps, where a Langevin walker crossed with probability about
-0.03 in 20,000 steps. Its $\Delta F$ from counting wells, $0.7397 \pm 0.0037$, agrees with the exact value.</p>
-<p><strong>Higher dimension.</strong> Adding harmonic "solvent" modes up to $d=16$ leaves $\Delta F$ unchanged and keeps $\ln Z$
-exact, but no grid is possible any more. $\Delta F$ stays honest at every $d$, because it is a ratio and a missing large
-weight cancels. $\ln Z$ does not: the pure flow comes out 1.3–2$\sigma$ low at every $d$, which is the infinite variance
-seen without a grid. With the same training budget the mixture's ESS halves by $d=16$.</p>
-<figure class="wide">
-  <img src="fig/bg_c33_0.png" alt="Left: sample ESS versus dimension for mixture and pure flow. Right: mean z-scores of ln Z and Delta F versus dimension, with a grey band for honest error bars.">
-  <figcaption>The same budget buys less in higher dimension (left). Right: mean z-scores over ten seeds; the grey band is
-  where honest error bars put them. The pure flow's $\ln Z$ falls outside it.</figcaption>
-</figure>
+<h2 id="temperature"><span class="step">4 · Other temperatures · extension</span>Can one trained flow predict other temperatures?</h2>
+<p>The flow was trained at $T=1$ only. Its samples can be reweighted to any temperature, with
+$w_i(T)=e^{-E_i/T}/q(\mathbf r_i)$: the flow is unchanged, only the weights move. I ran 50 independent sets of
+$2\times10^5$ samples and reweighted each to 21 temperatures from 0.5 to 2.5.</p>
+<p>The table uses two different errors. Each run estimates its own error bar $\sigma$ from its samples, by splitting
+them into 20 batches; this is the error bar a single run would report. The coverage column tests it: it counts the runs
+whose $\pm2\sigma$ interval contains the exact value, about 48 of 50 if $\sigma$ is accurate. The $\pm$ after the mean of
+the 50 runs is the standard error of that mean, computed from the scatter of the 50 estimates; it says whether the
+average is biased.</p>
+<div class="tablewrap"><table class="data">
+  <tr><th>$T$</th><th>exact $\Delta F$</th><th>mean of 50 runs ± its standard error</th><th>runs within their own $\pm2\sigma$</th><th>mean sample ESS</th></tr>
+  <tr><td>0.5</td><td>1.1303</td><td>1.1312 ± 0.0003</td><td>48 of 50</td><td>0.61</td></tr>
+  <tr><td>1.0</td><td>0.7437</td><td>0.7479 ± 0.0007</td><td>43 of 50</td><td>0.86</td></tr>
+  <tr><td>1.5</td><td>0.3653</td><td>0.3877 ± 0.0039</td><td class="bad">30 of 50</td><td>0.28</td></tr>
+  <tr><td>2.0</td><td>0</td><td>0.0591 ± 0.0128</td><td class="bad">22 of 50</td><td>0.09</td></tr>
+  <tr><td>2.5</td><td>−0.3504</td><td>−0.2416 ± 0.0264</td><td class="bad">23 of 50</td><td>0.04</td></tr>
+</table></div>
+<p>Below $T=1$, the reweighted estimates closely follow the exact free-energy curve. Above it, the mean of the runs
+lies increasingly above the exact value, and the zero crossing of the mean curve moves to $T^*=2.095\pm0.024$
+(bootstrap over the 50 runs). The runs' own error bars do not account for this. At $T=2$ only 22 of 50 intervals contain
+the exact value, and at $T=2.5$ the standard deviation of the 50 estimates is 2.6 times the average error bar the runs
+report. At $T=1$ the mean already lies above the exact value, by 0.5 to 0.9 of a single run's error bar in two
+independent sets of runs (50 and 100 runs). A shift that small cannot be seen in any one run.</p>
+<p>Raising $T$ multiplies each weight by $e^{E(1-1/T)}$, which gives more weight to high-energy samples; lowering $T$ gives
+them less. A likely reason for the bias: the flow's tails in $y$ are too narrow (Section 5), so weights at large $|y|$,
+at high energy and mostly in the soft well B, are missing from the sum. Then $Z_B$ comes out low and $\Delta F$ high,
+more so as $T$ grows. Part II asks when the error bar can be believed.</p>
 
-<!-- ============================================================ EXTENSION -->
-<h2><span class="step">Extension</span>A safety net shaped by the flow</h2>
-<p>The seed ended on an open problem. In higher dimension the fixed broad Gaussian kept $\ln Z$ inside the honest band
-but drifted low, and its ESS halved by $d=16$. One way out is a defensive component adapted to the flow. I first
-tested the version that keeps the density exact and cheap: mix in latent space and push both parts through the same
-flow, $\mathbf z\sim(1-\varepsilon)\,\mathcal N(0,I)+\varepsilon\,c(\mathbf z)$, $\mathbf r=f(\mathbf z)$. Then</p>
-<p>$$\log q(\mathbf r)=\log\big[(1-\varepsilon)\,\mathcal N(\mathbf z;0,I)+\varepsilon\,c(\mathbf z)\big]-\log\Big|\det\frac{\partial f}{\partial\mathbf z}\Big| ,$$</p>
-<p>with no inverse pass. For $c$ I used a wider Gaussian $\mathcal N(0,\tau^2 I)$, with $\tau=2$ and 4, and a multivariate
-Student-t with $\nu=5$, whose polynomial tails bound the weights for any flow with bounded log-scales. Every sampler
-uses the seed's trained flows, reproduced to every printed digit, the seed's ten seeds and $\varepsilon=0.05$. The plan,
-with nine numerical predictions, was written before any code ran, and the follow-up added to it later is timestamped:
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Extension_Plan.md</a>.</p>
+<!-- ============================================================ PART II -->
+<div class="part"><span>Part II</span>When can we trust the generator?</div>
 
 <div class="callout">
   <p class="label">What I found</p>
   <ul>
-    <li><strong>Adapting through the flow's map does not work.</strong> At $d=8$ and 16 the latent mixtures protect $\ln Z$
-    little better than the pure flow: mean z-scores of $-1.2$ to $-1.8$, against $-1.87$ and $-2.13$ for the pure flow.</li>
-    <li><strong>The trouble is near the bulk, not in the far tails.</strong> The worst weight sits 2.9 standard deviations
-    out in well B, where the flow's density drops by $e^{16}$ within 0.4 in $y$. Every latent component goes through the
-    same drop.</li>
-    <li><strong>A Gaussian adapted to the flow's samples, in configuration space, helps a little.</strong> It is the best
-    sampler here up to $d=16$: mean z-scores $-0.53$ and $-0.38$ at $d=8$ and 16, against $-0.76$ and $-0.78$ for the fixed
-    Gaussian. But its ESS is higher by at most 0.031, and its z-scores spread by 1.53 instead of 1.</li>
-    <li><strong>The "ESS loss" is mostly the price of seeing the large weights</strong> that carry the part of $Z$ the
-    pure flow misses. At $d=32$ nothing here is honest, $\Delta F$ included.</li>
+    <li><strong>The flow's own importance weights have infinite variance,</strong> so its error bars cannot be trusted,
+    even when its sample ESS looks healthy. In 2D, drawing 5% of the samples from a broad Gaussian gives error bars that
+    pass a coverage test at $T=1$ and at every temperature from 0.5 to 2.5, and places $T^*$ at $1.9977\pm0.0034$.</li>
+    <li><strong>In more dimensions the error bar on $\ln Z$ fails first.</strong> Over 100 runs, it holds up to $d=8$
+    and fails at 16; the one on $\Delta F$ holds up to 16; nothing holds at 32. Safety nets mixed in through the flow
+    do not help, because the flow's density drops steeply near the edge of well B and anything pushed through the
+    flow inherits the drop.</li>
   </ul>
-  <p>Six of my thirteen written predictions failed: nine were written before the first run, four in a follow-up after
-  it.</p>
+  <p>Nine of my 21 written predictions failed.</p>
 </div>
 
-<h3>How wide must the latent component be?</h3>
-<p>Each coupling layer has a bounded log-scale and a bounded shift, so along a vertical ray at fixed $x$ the inverse map
-becomes linear, $|f^{-1}(x,y)|\to\sqrt{g(x)}\,|y|$. A latent Gaussian of width $\tau$ then has tails $e^{-gy^2/2\tau^2}$,
-while $p^2\sim e^{-\kappa(x)y^2}$ with $\kappa=e^{-\tanh x}$. So $\int p^2/q$ converges only if
-$\tau>\tau_c=\max_x\sqrt{g/2\kappa}$. Measured on the 2D flow, $\tau_c=2.29$, set by a ray near the barrier, where the
-flow's tail is narrowest. The grid confirms the threshold: $\int p^2/q$ diverges at $\tau=1.5$ and 2 and converges from
-$\tau=2.5$ up, with an ESS of 0.91–0.93 against the fixed Gaussian's 0.937. Along $y$ every flow up to $d=32$ needs
-$\tau>2.1$. Along the solvent axes they need only 0.73–0.76, just above the $1/\sqrt2$ of a perfect fit.</p>
-<p>Two predictions failed here. The slope $|f^{-1}|/|y|$ still moved by 3.8% between $|y|=50$ and 100, more than the 2%
-I allowed, although $\tau_c$ itself is stable to 0.4% out to $|y|=800$. And the Student-t, whose weights are bounded, has
-an ESS of 0.700 in 2D, not the 0.937 I expected.</p>
+<h2><span class="step">5 · Error bars</span>Can a correct-looking answer have unreliable error bars?</h2>
+<p>An importance-sampling error bar means something only if the weights have finite variance, that is, if
+$\int p^2/q &lt; \infty$. In 2D this integral can be computed on a grid. For every pure flow it grew by more than ten
+orders of magnitude as the grid was extended from $|y|&lt;8$ to $|y|&lt;16$: the variance is infinite. The flow's
+tails in $y$ are too narrow, so the rare large weights sit where no sample ever goes, and the sample ESS looks healthy
+precisely because it never sees them.</p>
+<p>The fix is <strong>defensive importance sampling</strong> (Hesterberg, Technometrics 37, 185, 1995): draw 5% of the
+samples from a broad Gaussian $\mathcal N(0,2^2I)$. That bounds the weights and makes $\int p^2/q$ converge; the sample
+ESS, 0.937, equals the grid value $1/\int p^2/q$. Finite variance is necessary for an accurate error bar, but it does not
+guarantee one at a finite sample size, so I tested the error bars directly. Over 100 independent runs, the $\pm2\sigma$
+interval of this mixture contains the exact $\ln Z$ 92 times and the exact $\Delta F$ 96 times. Accurate error bars give
+95 on average, and fewer than 90 about 1% of the time. The pure flow's $\ln Z$ interval contains it 63 times.</p>
+<div class="stats">
+  <div class="stat"><div class="num">0.7437</div><div class="what">exact $\Delta F$ (quadrature)</div></div>
+  <div class="stat"><div class="num blue">0.7467 ± 0.0041</div><div class="what">Boltzmann generator with the mixture, $+0.75\sigma$</div></div>
+  <div class="stat"><div class="num green">92 of 100</div><div class="what">mixture runs whose $\ln Z$ interval contains the exact value</div></div>
+  <div class="stat"><div class="num orange">63 of 100</div><div class="what">the same for the pure flow: its error bars are too small</div></div>
+</div>
+<p><strong>The temperature test, redone.</strong> The broad Gaussian has variance 4 in every direction. Its weights stay
+bounded while $p$'s widest conditional variance in $y$, $Te$, is below 4, which holds up to $T=4/e\approx1.47$. The
+variance remains finite for $T&lt;8/e\approx2.94$. The coverage experiment tests whether this is enough at our sample
+size. With the safety net, the same flow, run with the same 50 seeds, passes at every one of the 21 temperatures:
+44 to 50 of the 50 intervals contain the exact $\Delta F$, against 47.7 expected for accurate error bars, and the mean
+z-score stays between $-0.11$ and $+0.33$. The zero crossing of the mean curve lands at $T^*=1.9977\pm0.0034$ (bootstrap
+over the 50 runs). The price is ESS, which falls from 0.94 at $T=1$ to 0.15 at $T=2.5$.</p>
+<figure class="wide">
+  <img src="fig/bg_ext_temp.png" alt="Three panels against temperature from 0.5 to 2.5 for the pure flow and the fixed Gaussian mixture: Delta F with the exact curve crossing zero at T = 2; the bias of the mean of 50 runs, which grows for the pure flow above T = 1 and stays at zero for the mixture; and the number of runs of 50 whose 2 sigma interval contains the exact value, which stays near 48 for the mixture and falls to 22 for the pure flow.">
+  <figcaption>One flow trained at $T=1$, 50 runs reweighted to each temperature. Left: $\Delta F$ against the exact curve.
+  Middle: the bias of the mean, with its standard error. Right: runs whose $\pm2\sigma$ interval contains the exact
+  value; honest error bars give 47.7 on average, and the shaded region is where they are too small. The points of one
+  curve share their samples, so they are correlated.</figcaption>
+</figure>
+<p>Two predictions failed here. From ten runs that another implementation of the sampler made with the same trained
+flow, I expected the mixture to be biased high at $T=2.5$ and its zero crossing to lie above 2. Neither shows up in 50
+runs. At $T=2.5$ the two means differ by about two standard errors, which a fluctuation in ten runs can explain.</p>
+
+<h2 id="dimensions"><span class="step">6 · More dimensions · extension</span>Does the safety net still work in more dimensions?</h2>
+<p>Real systems have many more coordinates than two. I added $d-2$ harmonic "solvent" modes, $\tfrac12\sum_j k_jr_j^2$
+with stiffnesses from 1/4 to 4, that do not couple to $(x,y)$. That leaves $\Delta F$ unchanged and shifts $\ln Z$ by a
+known amount, so both are still exact, but no grid is possible beyond 2D. The seed found that the pure flow's $\ln Z$
+came out 1.3–2.1$\sigma$ low at every $d$ up to 16, the infinite variance seen without a grid, and that with the same
+training budget the mixture's ESS halved by $d=16$.</p>
+
+<h3>Safety nets shaped by the flow</h3>
+<p>A fixed broad Gaussian ignores what the flow has learned. The extension first tried a defensive part that goes
+through the flow: mix in latent space and push both parts through the same map,
+$\mathbf z\sim(1-\varepsilon)\,\mathcal N(0,I)+\varepsilon\,c(\mathbf z)$, $\mathbf r=f(\mathbf z)$, which keeps the
+density exact and cheap:</p>
+<p>$$\log q(\mathbf r)=\log\big[(1-\varepsilon)\,\mathcal N(\mathbf z;0,I)+\varepsilon\,c(\mathbf z)\big]-\log\Big|\det\frac{\partial f}{\partial\mathbf z}\Big| .$$</p>
+<p>For $c$ I used wider Gaussians and a Student-t with $\nu=5$, whose polynomial tails bound the weights for any flow with
+bounded log-scales. A tail analysis of the flow predicted how wide a latent Gaussian must be, $\tau_c=2.29$, and the grid
+confirmed it on both sides. In 2D the wide latent Gaussians worked. From $d=8$ on, none of the latent mixtures protected
+$\ln Z$ much better than the pure flow, and the Student-t failed three predictions: it was not honest, it cost ESS,
+and in 2D its ESS was 0.700, not the 0.937 I expected.</p>
 <figure class="wide">
   <img src="fig/bg_ext_tails.png" alt="Left: growth of the grid integral of p squared over q from |y| below 16 to |y| below 24, against the latent width tau, with the predicted threshold tau_c = 2.29 dashed. Right: log densities along a cut through the worst weight at d = 4: the target, the flow, and the defensive parts of four samplers.">
   <figcaption>Left: growth of the grid $\int p^2/q$ from $|y|&lt;16$ to $|y|&lt;24$ for latent widths $\tau$; the dashed line is
@@ -136,95 +188,117 @@ an ESS of 0.700 in 2D, not the 0.937 I expected.</p>
   $y$ through the largest weight of the worst Student-t run. The flow's density (dashed) falls away from $p$ just past
   $y\approx3.7$. Each defensive curve includes its factor $\varepsilon$.</figcaption>
 </figure>
+<p>The right panel shows why. The worst Student-t run at $d=4$ has an ESS of 0.004. Its largest weight sits at $y=4.1$
+in well B, 2.9 conditional standard deviations out, near the edge of $p$'s bulk. There the flow's density falls by
+$e^{16}$ within 0.4 in $y$, and the flow maps the point far out into its latent tail, $|\mathbf z|=5.8$. Anything mixed
+in latent space goes through the same drop: the Student-t is still $e^{8.9}$ below $p$ there, so this one sample weighs
+about 7000 times the average. The two Gaussians in configuration space never see the drop.</p>
+<p>That pointed to a defensive part in configuration space, as in the seed, but shaped by the flow: a Gaussian with the
+mean of the flow's samples and four times their variances. Its weights are bounded whatever the flow does in its
+tails, and the stiff solvent modes are no longer 16 times too wide.</p>
 
-<h3>Where the large weights come from</h3>
-<p>The far-tail analysis holds on the grid, but it does not decide the variance at $2\times10^5$ samples. At $d=4$ the
-worst Student-t run has an ESS of 0.004. Its largest weight is at $y=4.1$ in well B, 2.9 conditional standard deviations
-out, which the flow maps to $|\mathbf z|=5.8$. There the flow's density is $e^{14}$ below $p$ (right panel). The latent
-t goes through the same map and is still $e^{8.9}$ below, so this one sample weighs about 7000 times the average. The
-two Gaussians in configuration space never see the flow's drop: the fixed one is $e^{3.6}$ below $p$ there, and a
-Gaussian fitted to the flow's samples is $e^{3.4}$ below.</p>
-
-<h3>Follow-up: adapt to the samples, not the map</h3>
-<p>That points to a defensive component that lives in configuration space, as the seed's does, but takes its shape from
-the flow: $\mathcal N(\hat\mu, 4\,\mathrm{diag}\,\hat\sigma^2)$, with $\hat\mu$ and $\hat\sigma^2$ the mean and variances of
-$10^5$ flow samples. Its $y$ variance is about 4, above $p$'s largest conditional variance $e^{1}$, so its weights are
-bounded whatever the flow does in its tails, and the stiff solvent modes are no longer 16 times too wide. I wrote four
-more predictions for it, timestamped, before running it.</p>
+<h3>Coverage over 100 runs</h3>
+<p>Ten runs per setting decided the first round, and a mean of ten z-scores is a weak test. So, for each dimension and
+sampler, I ran 100 independent sets of $2\times10^5$ samples from the same trained flow and counted how often the
+$\pm2\sigma$ interval contains the exact value. Honest error bars give 95 on average, and fewer than 90 about 1% of the
+time.</p>
 <figure class="wide">
-  <img src="fig/bg_ext_dims.png" alt="Three panels against dimension 2 to 32 for six samplers: mean sample ESS, mean z-score of ln Z, and mean z-score of Delta F, with a grey band for honest error bars.">
-  <figcaption>Mean sample ESS (left) and mean z-scores of $\ln Z$ (middle) and $\Delta F$ (right) over ten seeds, for six
-  samplers at $d=2$ to 32. Error bars are standard errors of the mean; the grey band is where honest error bars put the
-  mean of ten z-scores 99.7% of the time.</figcaption>
+  <img src="fig/bg_ext_coverage.png" alt="Three panels against dimension 2 to 32 for four samplers: mean sample ESS, and the number of runs of 100 whose 2 sigma interval contains the exact ln Z and the exact Delta F. The two Gaussian mixtures stay above 90 for ln Z up to d = 8 and for Delta F up to d = 16; everything falls to about 40 at d = 32.">
+  <figcaption>100 runs per point, one trained flow per dimension. Left: mean sample ESS. Middle and right: runs whose
+  $\pm2\sigma$ interval contains the exact $\ln Z$ and $\Delta F$; honest error bars give 95.4 on average, and the shaded
+  region is where they are too small.</figcaption>
 </figure>
-<p>The adapted Gaussian keeps the mean z-score of $\ln Z$ inside the band at every $d\le16$ ($+0.28$, $-0.34$, $-0.53$,
-$-0.38$), closer to zero than the fixed Gaussian at $d=8$ and 16. Its ESS is higher than the fixed Gaussian's by at most
-0.031, short of the 0.05 I predicted. A mean inside the band is a weak test, though. Pooled over $d=8$ and 16 its
-z-scores spread by 1.53, where honest error bars give 1, and single runs reach $-3.5$. The error bars are better, not
-honest.</p>
-<p>The ESS was the wrong yardstick. The mixtures share the pure flow's samples, so when a mixture's ESS falls far below
-the pure flow's in the same seed, one of its defensive samples has found a weight the flow never reaches. At $d=16$, in
-seed 102, the fixed Gaussian has an ESS of 0.135 against the pure flow's 0.669, and a $\ln Z$ z-score of $+0.5$ against
-$-2.0$. The pure flow's ESS is higher because it misses those weights, as in 2D, where its sample ESS averaged 0.83
-although its weights have infinite variance. The Pareto $\hat k$ diagnostic (Vehtari <em>et al.</em>, JMLR 25, 72, 2024) did not catch this either: it changed with
-the dimension, not with the sampler. At $d=32$ every sampler fails, now including $\Delta F$ (mean z-scores $+1.5$ to
-$+2.4$). In one seed a single flow sample, shared by all of them, carries almost all the weight.</p>
-
-<div class="callout orange">
-  <p class="label">Verdict on the predictions</p>
-  <p><strong>Held:</strong> $\tau_c$ lies between 1.7 and 3.5 (2.29); the threshold decides convergence on the grid, on
-  both sides; $\tau=2$ is not enough in 2D; a single large $\tau$ is honest in 2D and fails at $d=16$. Follow-up: the
-  adapted Gaussian converges in 2D and keeps its mean z-scores in the band up to $d=16$; nothing is honest at $d=32$.</p>
-  <p><strong>Failed:</strong> the flow's tail slope settles to 2% by $|y|=100$ (3.8%); the Student-t matches the fixed
-  Gaussian's ESS in 2D (0.700); the Student-t keeps $\ln Z$ honest up to $d=16$ ($-1.15$ to $-1.83$ from $d=4$); the
-  Student-t costs no ESS (it costs some at $d\le8$); $\hat k$ separates finite from infinite variance; the adapted
-  Gaussian beats the fixed one's ESS by 0.05 at $d=16$ (0.031).</p>
-  <p><strong>Where I went wrong:</strong> I treated the flow's errors as a far-tail problem. The variance that matters
-  comes from a steep drop of the flow's density near the edge of $p$'s bulk, and anything pushed through the same map
-  inherits it.</p>
-</div>
+<ul>
+  <li><strong>$\ln Z$ fails first.</strong> Both Gaussians pass up to $d=8$ (the fixed one with exactly 90) and fail at
+  $d=16$: 76 for the fixed Gaussian, 84 for the adapted one. Ten runs had put the adapted Gaussian inside the honest band
+  at $d=16$; a hundred show its error bars there are too small. The pure flow fails at every $d$, 2D included, and so
+  does the latent Student-t.</li>
+  <li><strong>$\Delta F$ holds to $d=16$</strong> for both Gaussians (92 to 97), most likely because it is a ratio, in
+  which an error common to both wells cancels. At $d=32$ every sampler fails, $\Delta F$ included: 37 to 47 of 100, biased high by about
+  $2\sigma$.</li>
+  <li><strong>The sample ESS points the wrong way.</strong> At $d=8$ the pure flow's ESS is 0.81, above the fixed
+  Gaussian's 0.76, while its $\ln Z$ interval holds in 33 runs of 100 against 90. A mixture's lower ESS is mostly the
+  price of seeing the large weights that the flow's own samples miss. The Pareto $\hat k$ diagnostic (Vehtari
+  <em>et al.</em>, JMLR 25, 72, 2024) did not separate the samplers either: it changed with the dimension, not with the
+  sampler.</li>
+</ul>
+<p>The adapted Gaussian is the best sampler here, but only just: its $\ln Z$ coverage beats the fixed one's at $d=16$
+by 84 to 76, and its ESS does not beat it at all. Over ten runs it led by 0.031 at $d=16$, short of the 0.05 I
+predicted, and over 100 runs the two agree within 0.025 at every $d$. I had also predicted that both would fail the
+$\ln Z$ test already at $d=8$; they pass with 90 and 91.</p>
+<p><strong>Can physical knowledge help?</strong> In this model it removes the problem. If you know the solvent modes are
+independent harmonic oscillators, you can draw them from their exact Gaussians and leave only $(x,y)$ to the flow.
+Their factors then cancel in every weight, and the estimate is exactly the 2D one at any $d$: ESS 0.937, and 92 to 97
+of 100 intervals contain the exact values. This is an identity, not a computation, and real solvent modes couple to the
+solute, so they cannot be split off this way. What it does say is that every loss of honesty above $d=2$ comes from
+asking one flow to learn the solvent modes along with $(x,y)$.</p>
 
 <h2><span class="step">Verification</span>How I know it is right</h2>
-<p>The seed notebook runs 27 automated checks; all pass. The extension notebook runs 23, and 16 pass. Six of the seven
-failures are predictions, kept as I wrote them. The seventh is a follow-up check I added when the seed-by-seed table
-showed that a mean z-score inside the band can hide a spread of 1.5; it fails, and it stays. The ones that carry the
-argument:</p>
+<p>Each number above was checked where it was computed. The checks fall into four groups.</p>
+<ul>
+  <li><strong>The exact answers.</strong> The 1D quadrature reproduces $\ln Z$ on the 2D grid to 10 digits, and
+  $\Delta F(T)$ agrees with an independent adaptive quadrature to $3\times10^{-12}$ at four temperatures from 0.5 to
+  2.5.</li>
+  <li><strong>The flow's density.</strong> $f^{-1}(f(\mathbf z))=\mathbf z$; the log-determinant equals the autograd
+  Jacobian; the mass the grid assigns to a region equals the fraction of samples that land in it. For the latent mixtures,
+  $\log q$ from $\mathbf z$ equals $\log q$ through $f^{-1}$ to $5\times10^{-14}$.</li>
+  <li><strong>The error bars.</strong> On the grid, $\int p^2/q$ diverges for every pure flow and converges for the
+  mixture. Over 100 runs, the coverage counts above. The Boltzmann generator's $\ln Z$ and $\Delta F$ lie within
+  $1\sigma$ of the exact values, and the Markov chain's $\Delta F$ within $1.1\sigma$.</li>
+  <li><strong>Reproduction.</strong> The extension retrains the seed's flows and reproduces the seed's dimension-study
+  table to every printed digit; the 100-run study repeats the first study's ten runs to $10^{-9}$.</li>
+</ul>
+<p>The seed notebook runs 27 automated checks, and all pass. The extension notebook runs 35, and 25 pass. Nine of the
+ten failures are predictions, kept as written; the tenth is a stricter test of the adapted Gaussian's error bars that I
+added after seeing its spread. The failed predictions:</p>
 <table class="checks">
-  <tr><th>check</th><th>result</th></tr>
-  <tr><td>1D quadrature $\ln Z$ equals the 2D grid</td><td class="pass">to 10 digits</td></tr>
-  <tr><td>flow: $f^{-1}(f(z))=z$, log-det equals the autograd Jacobian, grid mass equals sample fraction</td><td class="pass">pass</td></tr>
-  <tr><td>reverse KL converges to the predicted one-well value $-\ln Z_A$</td><td class="pass">within 0.001</td></tr>
-  <tr><td>pure flows have infinite-variance weights; the mixture's $\int p^2/q$ converges</td><td class="pass">pass</td></tr>
-  <tr><td>mixture z-scores over 10 seeds have mean 0 and spread 1</td><td class="pass">pass</td></tr>
-  <tr><td>Boltzmann generator: $\ln Z$ and $\Delta F$ within $3\sigma$ of exact</td><td class="pass">$+0.65\sigma$, $+0.75\sigma$</td></tr>
-  <tr><td>independence Metropolis $\Delta F$ within $3\sigma$ of exact</td><td class="pass">$-1.07\sigma$</td></tr>
-  <tr><td>extension: the seed's flows and its dimension-study table reproduced</td><td class="pass">every printed digit</td></tr>
-  <tr><td>extension: latent-mixture $\log q$ from $\mathbf z$ equals $\log q$ through $f^{-1}$; grid mass equals sample fraction</td><td class="pass">$5\times10^{-14}$; within $3\sigma$</td></tr>
-  <tr><td>extension: grid $\int p^2/q$ converges above the threshold computed from the tail slopes and diverges below</td><td class="pass">pass</td></tr>
-  <tr><td>extension: adapted Gaussian keeps the mean $\ln Z$ and $\Delta F$ z-scores in the band up to $d=16$</td><td class="pass">pass</td></tr>
-  <tr><td>prediction: the flow's tail slope settles to 2% by $|y|=100$</td><td class="miss">3.8%; $\tau_c$ stable to 0.4%</td></tr>
-  <tr><td>prediction: the Student-t latent matches the fixed Gaussian's ESS in 2D</td><td class="miss">failed (0.700 against 0.937)</td></tr>
-  <tr><td>prediction: the Student-t latent keeps $\ln Z$ honest up to $d=16$</td><td class="miss">failed ($-1.83$ at $d=8$)</td></tr>
-  <tr><td>prediction: the Student-t latent has at least the fixed Gaussian's ESS</td><td class="miss">failed at $d\le8$</td></tr>
-  <tr><td>prediction: the Pareto $\hat k$ separates finite from infinite variance</td><td class="miss">failed</td></tr>
-  <tr><td>follow-up prediction: the adapted Gaussian's ESS beats the fixed one's by 0.05 at $d=16$</td><td class="miss">failed (0.031)</td></tr>
-  <tr><td>follow-up: the adapted Gaussian's z-scores spread by less than 1.38 at $d=8$ and 16</td><td class="miss">failed (1.53)</td></tr>
+  <tr><th>prediction</th><th>outcome</th></tr>
+  <tr><td>the flow's tail slope settles to 2% between $|y|=50$ and 100</td><td class="miss">3.8%; $\tau_c$ itself stable to 0.4%</td></tr>
+  <tr><td>the Student-t latent matches the fixed Gaussian's ESS in 2D</td><td class="miss">0.700 against 0.937</td></tr>
+  <tr><td>the Student-t latent keeps $\ln Z$ honest up to $d=16$</td><td class="miss">mean z-score $-1.83$ at $d=8$</td></tr>
+  <tr><td>the Student-t latent costs no ESS against the fixed Gaussian</td><td class="miss">it costs some at $d\le8$</td></tr>
+  <tr><td>the Pareto $\hat k$ separates finite from infinite variance</td><td class="miss">it follows $d$, not the sampler</td></tr>
+  <tr><td>the adapted Gaussian gains 0.05 in ESS at $d=16$ (ten runs)</td><td class="miss">0.031</td></tr>
+  <tr><td>the mixture's $\Delta F$ is biased high at $T=2.5$</td><td class="miss">mean z-score $-0.11$</td></tr>
+  <tr><td>the mixture's zero crossing lies above $T^*=2$</td><td class="miss">$1.9977\pm0.0034$</td></tr>
+  <tr><td>both Gaussians fail the $\ln Z$ coverage test at $d=8$</td><td class="miss">they pass, with 90 and 91</td></tr>
 </table>
+
+<h2><span class="step">Conclusions</span>What the flow gets right, and when to believe it</h2>
+<ul>
+  <li><strong>The number.</strong> A flow trained at one temperature, from data and then from the energy, estimates
+  $\Delta F$ from $T=0.5$ to 2.5 with error bars that pass the coverage test, and places $T^*$ at $1.998\pm0.003$, as long
+  as 5% of its samples come from a broad Gaussian. Without that, the mean of its runs drifts above the exact value for
+  $T&gt;1$, by up to about two of its own error bars.</li>
+  <li><strong>The error bar.</strong> This is the hard part. The flow's weights have infinite variance, which the
+  sample ESS cannot see. In 2D the defensive mixture's error bars pass the coverage test. In more dimensions they pass
+  for $\ln Z$ up to $d=8$ and for $\Delta F$ up to 16, and at $d=32$ nothing I tried passes.</li>
+  <li><strong>Where I went wrong.</strong> I treated the flow's errors as a far-tail problem. The variance that matters
+  comes from a steep drop of the flow's density near the edge of $p$'s bulk, and anything pushed through the same map
+  inherits it. A mean of ten z-scores also misled me; coverage over 100 runs showed how far the error bars can be
+  trusted.</li>
+</ul>
 
 <h2><span class="step">Next</span>Where I would push</h2>
 <ul>
-  <li>Spline couplings instead of affine ones. RealNVP leaves thin filaments of mass across the barrier, which cost ESS
-  but not bias, and the extension found a steep drop in its density near the edge of well B, which no latent mixture
-  can repair.</li>
+  <li>Spline couplings instead of affine ones. RealNVP leaves thin filaments of mass across the barrier, which cost ESS,
+  and the steep drop near the edge of well B, which no latent mixture can repair.</li>
   <li>An adaptive defensive component: refit the configuration-space Gaussian to the reweighted samples and iterate, or
-  use one Gaussian per well. Then test it with the spread of the z-scores, not just their mean.</li>
+  use one Gaussian per well. Then test it by coverage.</li>
+  <li>Vary the training seed as well. Every coverage count here is conditional on one trained flow per dimension.</li>
   <li>Find out what breaks at $d=32$: whether a larger training budget removes the single dominant weight.</li>
   <li>Use the flow on the trap-dragging problem of <a href="trap-dragging.html">Project 1</a>, where Jarzynski's estimator
   fails for the same reason: the average is carried by trajectories that are never sampled.</li>
 </ul>
-<p>Notebooks: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Boltzmann_Generator.ipynb">Boltzmann_Generator.ipynb</a> (seed) ·
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/BG_Extension.ipynb">BG_Extension.ipynb</a> (extension) ·
-plan: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Extension_Plan.md</a> ·
-code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/13_Generative_Models">agentic/13_Generative_Models</a></p>
+<p>Left in the notebooks. The <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Boltzmann_Generator.ipynb">seed notebook</a>
+covers the Langevin data and why they stay 50/50, the KL divergences on the grid for each training mode, the
+Markov chain's acceptance rate, and the dimension study with ten runs. The
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/BG_Extension.ipynb">extension notebook</a>
+covers the derivation of $\tau_c$ from the flow's tail slopes and its probe along $y$ and every solvent axis up to
+$d=32$, the tests of
+$\hat k$ on synthetic tails, the seed-by-seed tables, the full temperature and coverage tables, and the full lists of
+checks.</p>
+<p>Code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/13_Generative_Models">agentic/13_Generative_Models</a> ·
+plan: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Extension_Plan.md</a></p>
 
 </article>

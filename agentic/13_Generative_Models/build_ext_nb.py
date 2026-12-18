@@ -17,7 +17,7 @@ md(r"""
 # A Defensive Component Adapted to the Flow
 
 *Portfolio extension of `Boltzmann_Generator.ipynb`. Plan and predictions: `Extension_Plan.md`, written before any of
-this code ran; a follow-up section was added at 00:10 after the first study, and says what had been seen.*
+this code ran; follow-up sections were added at 00:10 and 04:40, and each says what had been seen.*
 
 The seed session found that every pure flow has infinite-variance importance weights: its Gaussian tails in $y$ are
 too narrow. Drawing 5% of the samples from a fixed broad Gaussian $\mathcal N(0, 2^2 I)$ bounds the weights. In 2D that
@@ -499,6 +499,212 @@ for a in ax:
 plt.tight_layout(); plt.show()
 """)
 
+# ---------------------------------------------------------------- 9. second follow-up
+md(r"""
+## 9. Second follow-up: other temperatures, and coverage over 100 seeds
+
+*Added after Section 8. The plan's second follow-up, timestamped 04:40, lists what I had seen before writing its
+predictions: preliminary numbers from an independent NumPy reimplementation of the sampler, run on the same trained
+flow (`flow_d2.pt`, ten seeds at five temperatures), and how many of the ten seeds above fall within $\pm2\sigma$.*
+
+**A. One flow, many temperatures.** The 2D flow was trained at $T = 1$ only. Its samples, reweighted with
+$w_i(T) = e^{-E_i/T}/q(\mathbf r_i)$, that is $\log w_i(T) = \log w_i(1) + E_i\,(1 - 1/T)$, estimate $\Delta F(T)$ at any $T$.
+The exact curve crosses zero at $T^* = 2c/\lambda = 2$: integrating out $y$ adds $-\tfrac T2\lambda\tanh x$ to the
+effective potential, which cancels $c\tanh x$ there. Samplers: the pure flow and the seed's fixed mixture. $T = 0.5$ to
+2.5 in steps of 0.1, 50 new sampling seeds (300–349) of $2\times10^5$ samples. Every $T$ reuses the same samples, so the
+points of one curve are correlated. Against the broad component $\mathcal N(0, 2^2 I)$, the mixture's weights are bounded
+only for $T\,e^{\lambda} \le 4$, i.e. $T \le 4/e \approx 1.47$, and have finite variance only for $T < 8/e \approx 2.94$.
+Finite variance is necessary for an accurate error bar, not sufficient at a finite sample size; the coverage counts
+test whether it is enough at $2\times10^5$ samples.
+
+**B. Coverage.** Same trained flows as above, sampling seeds 100–199 (the first ten repeat the study above), four
+samplers, $d = 2$ to 32. Coverage is the number of runs whose $\pm2\sigma$ interval contains the exact value. Honest error
+bars give 95.4 of 100 on average, and fewer than 90 about 1% of the time, so the criterion is **at least 90**. One trained
+flow per $d$: this tests the error bars of that flow, not the spread over training runs.
+
+Both studies take about 19 minutes on 8 cores (`run_more.py`) and are cached in `ext_results/`.
+""")
+code(r"""
+import subprocess, sys
+from scipy.integrate import quad
+CACHE = be.CACHE
+if not all((CACHE / f).exists() for f in ['tsweep.npz'] + [f'coverage_d{d}.npz' for d in DIMS]):
+    subprocess.run([sys.executable, 'run_more.py'], check=True)
+TSW = np.load(CACHE / 'tsweep.npz')
+TT = TSW['T']
+MIX, PURE = TSW['fixed Gaussian'], TSW['pure flow']        # (seed, T, [dF, dF_err, z(dF), ESS, z(ln Z)])
+EXT = np.array([bg.exact(beta=1 / t)['dF'] for t in TT])
+CRIT_T, CRIT_C = 44, 90
+
+# the exact column, against adaptive quadrature of the y-integrated weight
+def z_well(t, lo, hi):
+    f = lambda x: np.exp(-(bg.A * (x * x - 1)**2 + bg.C * np.tanh(x)) / t) * np.sqrt(2 * np.pi * t * np.exp(bg.LAM * np.tanh(x)))
+    return quad(f, lo, hi, epsabs=0, epsrel=1e-13, limit=500)[0]
+dq = max(abs(bg.exact(beta=1 / t)['dF'] + t * np.log(z_well(t, 0, 6) / z_well(t, -6, 0))) for t in (0.5, 1.0, 1.5, 2.5))
+check('exact dF(T) from the quadrature grid equals scipy adaptive quadrature at T = 0.5, 1, 1.5, 2.5 (1e-9)', dq < 1e-9,
+      f'max diff {dq:.1e}')
+check('exact dF(T = 2) = 0 (1e-10)', abs(bg.exact(beta=0.5)['dF']) < 1e-10, f"{bg.exact(beta=0.5)['dF']:+.1e}")
+i1 = int(np.argmin(abs(TT - 1)))
+check("mixture: mean ESS at T = 1 equals the seed's 0.937 (0.01)", abs(MIX[:, i1, 3].mean() - 0.937) < 0.01,
+      f'{MIX[:, i1, 3].mean():.4f}')
+
+print(f"\n{'T':>4} {'exact dF':>9} | {'mixture mean +- sem':>21} {'<z>':>6} {'in 2sig':>7} {'ESS':>6} | "
+      f"{'pure flow mean +- sem':>21} {'<z>':>6} {'in 2sig':>7} {'ESS':>6} {'scatter/err':>11}")
+for i, t in enumerate(TT):
+    line = f'{t:4.1f} {EXT[i]:+9.4f} |'
+    for a in (MIX, PURE):
+        m, s = a[:, i, 0].mean(), a[:, i, 0].std(ddof=1) / np.sqrt(len(a))
+        line += f' {m:+10.4f} +- {s:.4f} {a[:, i, 2].mean():+6.2f} {int((abs(a[:, i, 2]) < 2).sum()):5d}/50 {a[:, i, 3].mean():6.3f} |'
+    print(line + f" {PURE[:, i, 0].std(ddof=1) / PURE[:, i, 1].mean():11.2f}")
+""")
+code(r"""
+def crossing(curve):
+    j = np.where(np.diff(np.sign(curve)) != 0)[0][0]
+    return TT[j] + (TT[j + 1] - TT[j]) * curve[j] / (curve[j] - curve[j + 1])
+def t_star(a, nboot=2000):
+    rng = np.random.default_rng(0)
+    boot = [crossing(a[rng.integers(0, len(a), len(a)), :, 0].mean(0)) for _ in range(nboot)]
+    return crossing(a[:, :, 0].mean(0)), np.std(boot, ddof=1)
+TS_MIX, TS_PURE = t_star(MIX), t_star(PURE)
+print(f'zero crossing of the seed-mean curve (bootstrap over seeds): mixture T* = {TS_MIX[0]:.4f} +- {TS_MIX[1]:.4f}, '
+      f'pure flow T* = {TS_PURE[0]:.4f} +- {TS_PURE[1]:.4f}; exact 2\n')
+
+COV_M, COV_P = (abs(MIX[:, :, 2]) < 2).sum(0), (abs(PURE[:, :, 2]) < 2).sum(0)
+B50 = 3 / np.sqrt(50)
+lo, hi, cold = TT <= 1.4 + 1e-9, TT >= 1.5 - 1e-9, TT <= 0.8 + 1e-9
+i05, i25 = int(np.argmin(abs(TT - 0.5))), int(np.argmin(abs(TT - 2.5)))
+check(f'T1 mixture, T <= 1.4: at least {CRIT_T}/50 within +-2 sigma and |<z>| < {B50:.2f} at every T (prediction)',
+      (COV_M[lo] >= CRIT_T).all() and (abs(MIX[:, lo, 2].mean(0)) < B50).all(),
+      f'{COV_M[lo].min()}-{COV_M[lo].max()}/50; <z> {MIX[:, lo, 2].mean(0).min():+.2f} to {MIX[:, lo, 2].mean(0).max():+.2f}')
+check(f'T2 mixture: <z(dF)> > +{B50:.2f} at T = 2.5, a bias toward too high a dF (prediction)', MIX[:, i25, 2].mean() > B50,
+      f'{MIX[:, i25, 2].mean():+.2f}')
+check('T3 mixture: T* in [2.00, 2.05] and above 2 by more than twice its bootstrap error (prediction)',
+      2.0 <= TS_MIX[0] <= 2.05 and TS_MIX[0] - 2 > 2 * TS_MIX[1], f'{TS_MIX[0]:.4f} +- {TS_MIX[1]:.4f}')
+check(f'T4 pure flow: at least {CRIT_T}/50 at T = 0.5, fewer at every T >= 1.5; its ESS above the mixture at T <= 0.8 (prediction)',
+      COV_P[i05] >= CRIT_T and (COV_P[hi] < CRIT_T).all() and (PURE[:, cold, 3].mean(0) > MIX[:, cold, 3].mean(0)).all(),
+      f'{COV_P[i05]}/50 at T = 0.5; {COV_P[hi].min()}-{COV_P[hi].max()}/50 at T >= 1.5')
+""")
+code(r"""
+# FIG: bg_ext_temp
+Tf = np.linspace(0.45, 2.55, 85)
+exf = np.array([bg.exact(beta=1 / t)['dF'] for t in Tf])
+fig, ax = plt.subplots(1, 3, figsize=(14, 3.8))
+SW = [('fixed Gaussian', MIX, 'o', '-', 1), ('pure flow', PURE, 's', '--', -1)]
+a = ax[0]
+a.plot(Tf, exf, color=C_EX, lw=2, label='exact')
+for k, A_, mk, ls, sg in SW:
+    a.plot(TT, A_[:, :, 0].mean(0), mk, color=COL[k], mfc='none' if k == 'pure flow' else None, ms=4.5, label=LAB[k])
+a.axhline(0, color=C_LV, lw=0.8); a.axvline(2, color=C_LV, lw=0.8, ls=':')
+a.text(2.03, 0.9, '$T^*=2$', fontsize=8, color=C_LV)
+a.set(xlabel='temperature $T$', ylabel='$\\Delta F = F_B - F_A$', title='one flow trained at $T=1$')
+a.legend(fontsize=7, loc='lower left')
+a = ax[1]
+for k, A_, mk, ls, sg in SW:
+    dev = A_[:, :, 0] - EXT
+    a.errorbar(TT + 0.012 * sg, dev.mean(0), yerr=dev.std(0, ddof=1) / np.sqrt(len(dev)), fmt=mk + ls, color=COL[k],
+               mfc='none' if k == 'pure flow' else None, ms=4, capsize=2, lw=1.1)
+a.axhline(0, color=C_EX, lw=1)
+a.set(xlabel='temperature $T$', ylabel='$\\Delta\\hat F - \\Delta F$, mean of 50 runs', title='bias')
+a = ax[2]
+for k, cov, mk, ls in [('fixed Gaussian', COV_M, 'o', '-'), ('pure flow', COV_P, 's', '--')]:
+    a.plot(TT, cov, mk + ls, color=COL[k], mfc='none' if k == 'pure flow' else None, ms=4.5)
+a.axhspan(0, CRIT_T, color=C_KL, alpha=0.07); a.axhline(47.7, color=C_EX, lw=0.8, ls=':')
+a.text(1.62, 41.8, f'below {CRIT_T}: error bars too small', fontsize=7, color=C_KL)
+a.text(1.72, 48.4, 'honest: 47.7 on average', fontsize=7, color=C_LV)
+a.set(ylim=(15, 51), xlabel='temperature $T$', ylabel='runs with $|\\Delta\\hat F - \\Delta F| < 2\\sigma$, of 50',
+      title='are the error bars honest?')
+plt.tight_layout(); plt.show()
+""")
+md(r"""
+**The mixture's error bars pass at every temperature.** One flow trained at $T = 1$, with the seed's 5% safety net:
+at each of the 21 temperatures from 0.5 to 2.5, 44 to 50 of the 50 runs contain the exact value within their own
+$\pm2\sigma$ (47.7 expected for accurate error bars), and the mean z-score lies between $-0.11$ and $+0.33$. The zero
+crossing of the mean curve is $\hat T^* = 1.9977 \pm 0.0034$ (bootstrap over runs), against the exact 2. Its ESS falls on both
+sides of $T = 1$: 0.937 there, 0.579 at $T = 0.5$ and 0.150 at $T = 2.5$.
+
+**Two predictions failed, and both leaned on the preliminary numbers.** I expected the high-$T$ excess of the
+reimplementation, on the same flow (+1.75 standard errors at $T = 2.5$ in ten seeds), to appear here: the mean z-score at
+$T = 2.5$ is $-0.11$, and $T^*$ is not above 2. At $T = 2.5$ the ten-seed mean ($-0.3313 \pm 0.0109$) and the 50-seed mean
+($-0.3543 \pm 0.0043$) differ by 2.0 standard errors of their difference, which a fluctuation in ten seeds can explain.
+
+**The pure flow's error bars fail above $T \approx 1$.** Coverage is 48 to 50 of 50 up to $T = 0.8$, 39 at $T = 1.1$,
+30 at $T = 1.5$ and 22 at $T = 2$, where the mean of its runs is $+0.059 \pm 0.013$ (standard error of the mean) instead of 0
+and the standard deviation of its runs is 2.3 times the average error bar they report. Raising $T$ multiplies each weight
+by $e^{E(1-1/T)}$, which gives more weight to high-energy samples. A likely reason for the bias: the flow's tails in $y$
+are too narrow (the seed's grid test), so weights at large $|y|$, at high energy and mostly in the soft well B, are
+missing; $Z_B$ comes out low and $\Delta F$ high, more so as $T$ grows. At $T = 1$ the pure flow is borderline: 43 of 50
+here, 95 of 100 in the coverage study below.
+""")
+code(r"""
+CV = {d: np.load(CACHE / f'coverage_d{d}.npz') for d in DIMS}
+CN = ['pure flow', 'fixed Gaussian', 'latent t5', 'adapted Gaussian']
+cov = lambda d, k, c: int((abs(CV[d][k][:, c]) < 2).sum())
+for c, lab in ((0, 'ln Z'), (1, 'Delta F')):
+    print(f"{lab}: runs of 100 within +-2 sigma (mean z-score)")
+    print(f"{'d':>4}" + ''.join(f'{k:>22}' for k in CN))
+    for d in DIMS:
+        print(f'{d:>4}' + ''.join(f"{cov(d, k, c):>12d} ({CV[d][k][:, c].mean():+.2f})" for k in CN))
+    print()
+print('mean sample ESS: ' + '; '.join(f'd={d}: ' + ', '.join(f'{CV[d][k][:, 2].mean():.3f}' for k in CN) for d in DIMS))
+ok = True
+for d in DIMS:
+    for k, ref in (('pure flow', STUDY[d]['pure flow']), ('fixed Gaussian', STUDY[d]['fixed Gaussian']),
+                   ('latent t5', STUDY[d]['latent t5']), ('adapted Gaussian', FU[d])):
+        ok &= np.allclose(CV[d][k][:10], ref, rtol=1e-9, atol=1e-12)
+check('coverage: seeds 100-109 reproduce the study rows above (rel 1e-9)', ok)
+check('C1 dF: fixed and adapted Gaussians at least 90/100 at every d <= 16; every sampler below 90 at d = 32 (prediction)',
+      all(cov(d, k, 1) >= CRIT_C for d in PRED_DIMS for k in ('fixed Gaussian', 'adapted Gaussian'))
+      and all(cov(32, k, 1) < CRIT_C for k in CN))
+check('C2 ln Z: the pure flow below 90/100 at every d, 2D included (prediction)', all(cov(d, 'pure flow', 0) < CRIT_C for d in DIMS),
+      ', '.join(str(cov(d, 'pure flow', 0)) for d in DIMS))
+check('C3 ln Z: fixed and adapted at least 90 at d = 2, 4; at d = 8 and 16 adapted 70-89 and fixed below 90 (prediction)',
+      all(cov(d, k, 0) >= CRIT_C for d in (2, 4) for k in ('fixed Gaussian', 'adapted Gaussian'))
+      and all(70 <= cov(d, 'adapted Gaussian', 0) < CRIT_C and cov(d, 'fixed Gaussian', 0) < CRIT_C for d in (8, 16)),
+      'adapted ' + ', '.join(str(cov(d, 'adapted Gaussian', 0)) for d in (8, 16))
+      + '; fixed ' + ', '.join(str(cov(d, 'fixed Gaussian', 0)) for d in (8, 16)))
+check('C4 ln Z: latent t5 below 90/100 at every d >= 8 (prediction)', all(cov(d, 'latent t5', 0) < CRIT_C for d in (8, 16, 32)),
+      ', '.join(str(cov(d, 'latent t5', 0)) for d in (8, 16, 32)))
+""")
+code(r"""
+# FIG: bg_ext_coverage
+fig, ax = plt.subplots(1, 3, figsize=(14, 3.8))
+off = dict(zip(CN, np.linspace(-0.05, 0.05, len(CN))))
+for k in CN:
+    ls, mk = ('--', 's') if k == 'pure flow' else ('-', 'o')
+    xd = np.array(DIMS) * np.exp(off[k])
+    kw = dict(color=COL[k], mfc='none' if k == 'pure flow' else None, ms=5)
+    ax[0].plot(xd, [CV[d][k][:, 2].mean() for d in DIMS], mk + ls, label=LAB[k], **kw)
+    for c, a in ((0, ax[1]), (1, ax[2])):
+        a.plot(xd, [cov(d, k, c) for d in DIMS], mk + ls, **kw)
+ax[0].set(ylabel='mean sample ESS fraction', ylim=(0, 1), title='ESS')
+ax[0].legend(fontsize=7, loc='lower left')
+for a, lab in ((ax[1], '$\\ln Z$'), (ax[2], '$\\Delta F$')):
+    a.axhspan(0, CRIT_C, color=C_KL, alpha=0.07); a.axhline(95.4, color=C_EX, lw=0.8, ls=':')
+    a.set(ylim=(25, 101), ylabel=f'runs of 100 with {lab} within $2\\sigma$', title=f'is the error bar on {lab} honest?')
+ax[2].text(2.1, 62, f'below {CRIT_C}: error bars too small', fontsize=7, color=C_KL)
+ax[2].text(4.4, 97.7, 'honest: 95.4 on average', fontsize=7, color=C_LV)
+for a in ax:
+    a.set(xscale='log', xticks=DIMS, xticklabels=DIMS, xlabel='dimension $d$')
+    a.xaxis.set_minor_locator(plt.NullLocator())
+plt.tight_layout(); plt.show()
+""")
+md(r"""
+**$\ln Z$ fails first.** Both Gaussian mixtures pass at $d \le 8$ (the fixed one at exactly 90 at $d = 8$) and fail at
+$d = 16$: 76 for the fixed Gaussian, 84 for the adapted one. Ten seeds had put the adapted Gaussian's mean z-score inside
+the band at $d = 16$; a hundred show that its error bars there are too small, as the spread of 1.53 in Section 8 had
+suggested. The pure flow fails at every $d$, 2D included (33 to 63), and the latent $t_5$ at every $d$ (52 to 79).
+
+**$\Delta F$ holds to $d = 16$** for both Gaussians (92 to 97), but at $d = 16$ its mean z-score is already off zero:
+$+0.49 \pm 0.10$ for the fixed Gaussian. At $d = 32$ every sampler fails, $\Delta F$ included (37 to 47, mean z-scores
+$+1.9$ to $+2.3$).
+
+**The sample ESS points the wrong way.** At $d = 8$ the pure flow's mean ESS is 0.811, above the fixed Gaussian's 0.756,
+while its $\ln Z$ interval holds in 33 runs of 100 against 90.
+
+**One prediction failed.** I expected both Gaussians to fail the $\ln Z$ criterion already at $d = 8$; they pass with 90
+and 91. The other three held.
+""")
+
 # ---------------------------------------------------------------- verdict
 md(r"""
 ## Verdict on the predictions
@@ -506,8 +712,10 @@ md(r"""
 The question was whether a defensive component adapted to the flow keeps $\ln Z$ honest in high dimension without the
 fixed Gaussian's ESS loss. Adapted through the flow's map, no: from $d = 8$ on, the latent mixtures do little better
 than the pure flow. Adapted to the flow's samples, in configuration space, it is the best sampler here up to $d = 16$,
-but its gain over the fixed Gaussian is small, its error bars are still too small at $d \ge 8$, and at $d = 32$ nothing
-works. Most of the "ESS loss" was the price of seeing the large weights.
+but its gain over the fixed Gaussian is small. Over 100 seeds (Section 9) its $\ln Z$ error bars hold up to $d = 8$ and
+fail at $d = 16$, and at $d = 32$ nothing works. Most of the "ESS loss" was the price of seeing the large weights. The
+same flow, with the seed's fixed safety net, transfers to other temperatures: its $\Delta F$ error bars pass the coverage
+test from $T = 0.5$ to 2.5.
 
 1. **Asymptotically affine to 2% between $|y| = 50$ and 100: failed as written** (3.8%). The slope drifts slowly, but
    $\tau_c$ is stable to 0.4% out to $|y| = 800$.
@@ -528,9 +736,23 @@ Follow-up (predictions written at 00:10, after the study above):
 12. **Its ESS beats the fixed Gaussian's by 0.05 at $d = 16$: failed** (by 0.031).
 13. **Nothing is honest at $d = 32$: held.**
 
+Second follow-up (predictions written at 04:40, after Section 8 and after seeing preliminary numbers):
+
+14. **T1. The mixture is honest at every $T \le 1.4$: held** (44–50 of 50).
+15. **T2. The mixture's $\Delta F$ is biased high at $T = 2.5$: failed** (mean z-score $-0.11$).
+16. **T3. Its zero crossing lies above 2: failed** ($1.9977 \pm 0.0034$).
+17. **T4. The pure flow is honest at $T = 0.5$ and not at $T \ge 1.5$, with a higher ESS than the mixture at $T \le 0.8$: held.**
+18. **C1. $\Delta F$: both Gaussians honest up to $d = 16$, nothing at $d = 32$: held.**
+19. **C2. $\ln Z$: the pure flow fails at every $d$: held** (33–63 of 100).
+20. **C3. $\ln Z$: both Gaussians fail at $d = 8$ and 16: failed at $d = 8$.** They pass there (90, 91) and fail at 16 (76, 84).
+21. **C4. $\ln Z$: the latent $t_5$ fails at every $d \ge 8$: held.**
+
 **Where I went wrong.** I treated the flow's errors as a far-tail problem, where its extrapolated slopes set the
 threshold. That analysis holds on the grid. But the variance that matters at $2\times10^5$ samples comes from a steep
 drop of the flow's density near the edge of $p$'s bulk, and any component pushed through the same map inherits it.
+
+T2 and T3 leaned on an excess of 1.75 standard errors in ten seeds, from another implementation of the sampler on the
+same flow. It does not appear in 50 seeds, and the two results differ by about two standard errors.
 
 **Not done here:** a defensive component fitted to the reweighted samples rather than the flow's own, iterated (an
 adaptive importance sampler), and the effect of a larger training budget at $d = 32$.

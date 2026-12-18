@@ -46,8 +46,10 @@ it. Where the exact answer runs out, the same comparison says how far the method
       <span class="tag gen">Generative models</span>
       <h3>A Boltzmann generator across a barrier</h3>
       <p>A normalizing flow samples both wells of a double well and recovers $\Delta F$ by exact reweighting, once its
-      infinite-variance weights are made honest. Extension: in more dimensions, safety nets shaped by the flow improve
-      the error bars but do not make them honest, because the flow's density drops steeply near the edge of a well.</p>
+      infinite-variance weights are made honest; trained at one temperature, it predicts $\Delta F$ from $T=0.5$ to 2.5.
+      Extension: over 100 runs, the error bars hold for $\ln Z$ up to 8 dimensions and for $\Delta F$ up to 16, and a
+      safety net mixed in through the flow does not help, because the flow's density drops steeply near the edge of a
+      well.</p>
     </div>
   </a>
   <a class="card" href="ising-snapshots.html">

@@ -143,3 +143,55 @@ for the fixed Gaussian.
 12. Mean sample ESS at least the fixed Gaussian's at every $d \le 16$, and higher by at least 0.05 at $d = 16$.
 13. At $d = 32$ no sampler here is honest: its mean $z(\ln Z)$ is still below $-0.95$, because its density near $p$'s
     bulk is down to about $10^{-4}$ of $p$'s.
+
+## Second follow-up: temperature transfer and coverage over 100 seeds (added 2026-12-18, 04:40)
+
+**What had been seen before writing this.** Everything above, and two preliminary results from an independent
+NumPy reimplementation of the 2D flow that the user ran with another assistant and showed me: (i) for the fixed
+Gaussian mixture, 10 seeds at $T = 0.5, 1, 1.5, 2, 2.5$, the seed-mean $\Delta\hat F$ with its standard error and the
+mean ESS (1.1304 ± 0.0010, 0.7452 ± 0.0024, 0.3707 ± 0.0044, 0.0116 ± 0.0072, −0.3313 ± 0.0109; ESS 0.58, 0.94, 0.64,
+0.32, 0.16); (ii) the number of the existing ten seeds with $|z| < 2$, for $\ln Z$ and $\Delta F$, for the pure flow, the
+fixed Gaussian and the adapted Gaussian at every $d$, which I recomputed from `study_d*.npz` and `followup_d*.npz` and
+which matches. Predictions below are only about what had not been seen. Where a threshold leans on the preliminary
+numbers, that is said.
+
+**A. Temperature transfer.** The 2D flow was trained at $T = 1$ only. Its samples reweighted with
+$w_i(T) = e^{-E_i/T}/q(\mathbf r_i)$ estimate $\Delta F(T)$ at any $T$, against the exact quadrature `bg.exact(beta=1/T)`.
+The exact curve crosses zero at $T^* = 2c/\lambda = 2$ exactly: integrating out $y$ adds $-\tfrac T2\lambda\tanh x$ to the
+effective potential, which cancels $c\tanh x$ there. Samplers: the pure flow and the seed's fixed mixture
+($\varepsilon = 0.05$, $\mathcal N(0, 2^2 I)$). $T = 0.5, 0.6, \dots, 2.5$; 50 new sampling seeds (300–349), $2\times10^5$ samples
+each; every $T$ reuses the same samples, so the points of one curve are correlated. Error bars per run are the seed's
+batch-mean errors, as everywhere.
+
+Tail argument, from the seed: at temperature $T$ the conditional variance of $y$ is $T e^{\lambda\tanh x}$. Against the
+broad component $\mathcal N(0, 4)$ the weights are bounded only if $T e^{\lambda\tanh x} \le 4$ for all $x$, i.e.
+$T \le 4/e \approx 1.47$, and have finite variance only if $T e^{\lambda\tanh x} < 8$, i.e. $T < 8/e \approx 2.94$.
+
+*Verify:* at $T = 1$ the mixture's mean ESS is the seed's 0.937 within 0.01; the exact $\Delta F(2) = 0$ to $10^{-10}$.
+
+Predictions:
+- **T1.** Mixture, $T \le 1.4$ (bounded weights): at least 44 of 50 runs have $|z(\Delta F)| < 2$ at every $T$, and the mean
+  z-score lies inside $\pm 3/\sqrt{50} = \pm0.42$.
+- **T2.** Mixture, high $T$: the mean $z(\Delta F)$ exceeds $+0.42$ at $T = 2.5$, a bias toward a too-high $\Delta F$, because
+  well B's wide $y$ tail is where the flow is too narrow. (Leans on the preliminary +1.75 standard errors at $T = 2.5$.)
+- **T3.** The zero crossing of the seed-mean curve, $\hat T^*$, lies in $[2.00, 2.05]$, above 2 by more than twice its
+  bootstrap error. (Leans on the preliminary $+0.0116$ at $T = 2$.)
+- **T4.** Pure flow: $\Delta F$ honest at low $T$ (at least 44 of 50 within $\pm2$ at $T = 0.5$) and not at high $T$ (fewer than
+  44 at every $T \ge 1.5$). Its sample ESS exceeds the mixture's at $T \le 0.8$, where the broad component only wastes
+  samples.
+
+**B. Coverage over 100 sampling seeds.** Same trained flows; sampling seeds 100–199, so the first ten repeat the
+existing study. Samplers: pure flow, fixed Gaussian, latent $t_5$, adapted Gaussian; $d = 2, 4, 8, 16, 32$. Coverage = the
+number of runs whose $\pm2\sigma$ interval contains the exact value. Honest error bars give 95.4 on average, and fewer
+than 90 happens with probability about 1%, so **at least 90 of 100** is the criterion. This tests the error bars of one
+trained flow per $d$; training seeds are not varied.
+
+*Verify:* seeds 100–109 reproduce the saved study rows (relative $10^{-9}$).
+
+Predictions (the 10-seed counts for pure, fixed and adapted had been seen; latent $t_5$ counts and all 100-seed counts
+had not):
+- **C1.** $\Delta F$: fixed and adapted Gaussians reach at least 90 at every $d \le 16$; every sampler falls below 90 at $d = 32$.
+- **C2.** $\ln Z$: the pure flow falls below 90 at every $d$, 2D included (infinite variance).
+- **C3.** $\ln Z$: fixed and adapted reach at least 90 at $d = 2, 4$; at $d = 8$ and 16 the adapted Gaussian falls to
+  between 70 and 89 (from its seen spread of 1.53 and mean near $-0.45$, which give about 80), and the fixed one below 90.
+- **C4.** $\ln Z$: latent $t_5$ below 90 at every $d \ge 8$.
