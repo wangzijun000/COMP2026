@@ -161,3 +161,13 @@ echo of $3.1\times10^{-4}$. I left the prediction as written.
 
 Final notebook: 38 checks, 33 pass. The five failures are the predictions A3 (two checks), A5, A6 (paramagnet →
 ferromagnet) and B7. The five follow-up checks pass. Rebuilding from the cache takes about a minute.
+
+## Follow-up after the portfolio review (added 2026-12-18, 06:50)
+
+While I was reorganizing the portfolio page, a review with another assistant pointed out a tension. The cusp sharpens
+only at large $L$, but the echo that shows it falls as $e^{-L\lambda}$. The same review computed $10/\mathcal L_L(t^*_0)$,
+the mean number of shots that gives ten fully polarized ones, from `quench.echo_L` for $L=14$, 20, 32, 50 and 100.
+Section C of the notebook reproduces that table, compares the growth with $e^{L\lambda_\infty(t^*_0)}$, and plots the
+cost against $L$. This is a computation, not a prediction. Its two checks were written after the numbers had been seen,
+and the notebook labels them as follow-ups. Final notebook: 40 checks, 35 pass; the five failures are the same
+predictions as before.

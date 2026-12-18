@@ -32,11 +32,12 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'error bar on that estimate can be trusted, over 100 runs per setting and in up to 32 dimensions.'),
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
-     'Finding a quantum phase transition in snapshots, without being told the order parameter',
-     'PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself and '
-     'locates the critical field by finite-size scaling. Every PCA number has an exact value computed from the '
-     'wavefunction. The extension follows the snapshots after a sudden quench, where a dynamical phase transition '
-     'shows up in the fraction of fully polarized shots.'),
+     'How much of a quantum phase transition can be read from snapshots?',
+     'PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself, because '
+     'symmetry leaves it nothing else to find, and the Binder cumulant, which PCA cannot see, locates the critical '
+     'field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots '
+     'after a sudden quench: the fraction of fully polarized shots is the Loschmidt echo, whose cusp marks a '
+     'dynamical phase transition, and catching that cusp on a longer chain takes exponentially many shots.'),
     ('workflow', 'How I worked', 'How I worked with agents',
      'Method',
      'How I worked with coding agents',

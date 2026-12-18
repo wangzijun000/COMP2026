@@ -30,6 +30,8 @@ Two questions:
 - **B. A dynamical quantum phase transition read off snapshots.** From the cat state at $h_0=0$, the fraction of fully
   polarized snapshots is exactly the Loschmidt echo. Its rate function has cusps in the thermodynamic limit when the
   quench crosses $h_c=1$. What can $L\le14$ and $10^4$ shots show?
+
+Section C, added later (2026-12-18, 06:50) as a follow-up computation, asks how many snapshots a larger chain would need.
 """)
 
 code(r"""
@@ -547,6 +549,85 @@ a.set_title(r'the first cusp, $t^*_0=\pi/3$', fontsize=10); a.legend(fontsize=8)
 plt.tight_layout(); plt.show()
 """)
 
+# ---------------------------------------------------------------- C. measurement cost (follow-up)
+md(r"""
+## C. What would a sharper cusp cost? (follow-up, added 2026-12-18, 06:50)
+
+*Added after the extension was finished, while the portfolio page was being reorganized. This is a computation from
+the closed form, not a test of a prediction. Another assistant first computed the table below from `quench.echo_L`
+during a review of the page; this section reproduces it, and its two checks were written after the numbers had been
+seen.*
+
+Section B leaves a tension. The cusp in $\lambda(t)$ sharpens only as $L$ grows, which is the seed's lesson for the
+Binder crossing too: the bottleneck is system size. But the quantity that shows the cusp is a probability that falls
+exponentially with $L$,
+$$\mathcal L_L(t)=e^{-L\lambda_L(t)},$$
+so the number of snapshots needed to catch even a few fully polarized ones grows as $e^{L\lambda}$. At $t^*_0$, where
+$\lambda_\infty(t^*_0)=0.331$, that is a factor of 10 every 7 sites.
+
+Below: the closed-form echo at $t^*_0$ (antiperiodic momenta, checked against ED for $L\le14$ in B2), and the mean
+number of shots that gives 10 fully polarized ones, $10/\mathcal L_L(t^*_0)$. Ten such shots measure the echo to about
+30%. Resolving a kink in $\lambda$ takes far more, at many times, so these numbers are a lower bound on the cost of
+seeing the cusp.
+""")
+
+code(r"""
+LC = np.arange(6, 101, 2)
+EC = np.array([q.echo_L(L, TSTAR[0], H0, H1) for L in LC])
+t_win = np.linspace(0.5, 1.5, 1001)
+EMIN = np.array([q.echo_L(L, t_win, H0, H1).min() for L in LC])
+lam_c = q.rate_inf(TSTAR[0], H0, H1)
+dk = np.array([np.degrees(np.abs(q.momenta(L) - q.kstar(H0, H1)).min()) for L in LC])
+print(f"lambda_inf(t*_0) = {lam_c:.4f}: a factor of 10 every {np.log(10) / lam_c:.2f} sites")
+print(f"{'L':>4} {'nearest k_n to k* (deg)':>24} {'echo at t*_0':>13} {'10/echo':>10} {'min echo on [0.5,1.5]':>22} {'exp(-L lam_inf)':>16}")
+for L in [8, 10, 12, 14, 16, 20, 24, 32, 50, 64, 100]:
+    i = np.flatnonzero(LC == L)[0]
+    print(f'{L:>4} {dk[i]:24.2f} {EC[i]:13.3e} {10 / EC[i]:10.3e} {EMIN[i]:22.3e} {np.exp(-L * lam_c):16.3e}')
+quoted = {14: 1.66e-3, 20: 5.22e-3, 32: 4.17e-5, 50: 2.25e-7, 100: 8.92e-15}
+rel = max(abs(EC[LC == L][0] / v - 1) for L, v in quoted.items())
+check('follow-up (C): the review\'s echo at t*_0 for L = 14, 20, 32, 50, 100, reproduced to its printed digits',
+      rel < 5e-3, f'max relative difference {rel:.1e}')
+fit = LC >= 16
+slope = -np.polyfit(LC[fit], np.log(EC[fit]), 1)[0]
+check('follow-up (C): ln echo(t*_0) falls with L at lambda_inf(t*_0) within 5% (fit over L = 16-100)',
+      abs(slope / lam_c - 1) < 0.05, f'slope {slope:.4f} per site against {lam_c:.4f}')
+r = EC / np.exp(-LC * lam_c)
+print(f'echo / exp(-L lam_inf) at t*_0 over L = 6-100: from {r.min():.1e} (L = {LC[r.argmin()]}) to {r.max():.1f} (L = {LC[r.argmax()]})')
+print(f'largest L with 10/echo(t*_0) <= 1e4 shots: {LC[10 / EC <= 1e4].max()}')
+""")
+
+code(r"""
+# FIG: ising_ext_cost
+fig, a = plt.subplots(figsize=(7.4, 3.9))
+a.axvspan(5, 15, color='C0', alpha=0.08, lw=0)
+a.text(10, 2e15, 'ED\n$L\\leq14$', ha='center', fontsize=8, color='C0')
+LL = np.linspace(6, 100, 200)
+a.semilogy(LL, 10 * np.exp(LL * lam_c), '-', color='k', lw=1.1, label=r'$10\,e^{L\lambda_\infty(t^*_0)}$')
+a.semilogy(LC, 10 / EC, 'o', color='C3', ms=3.8, label=r'closed form, $10/\mathcal{L}_L(t^*_0)$')
+a.axhline(1e4, color='gray', ls='--', lw=0.8)
+a.text(99, 2e4, r'$10^4$ shots per time point in this project', ha='right', fontsize=8, color='gray')
+a.set_xlim(5, 101); a.set_ylim(10, 1e17)
+a.set_xlabel('chain length $L$'); a.set_ylabel('shots for 10 fully polarized ones')
+a.set_title(r'cat $\to h_1=1.25$, at the first cusp $t^*_0=\pi/3$', fontsize=10)
+a.legend(fontsize=8, loc='upper left', bbox_to_anchor=(0.12, 1))
+plt.tight_layout(); plt.show()
+""")
+
+md(r"""
+The cost follows $e^{L\lambda_\infty}$ on average, and the fit over $L=16$–100 gives a growth rate within 3% of
+$\lambda_\infty(t^*_0)$. Around that trend each size scatters, for the reason found in B7 and B8: the echo at $t^*_0$
+depends on how close the nearest allowed momentum lies to $k^*$. $L=14$, with a momentum $1.7^\circ$ away, needs about
+6000 shots; $L=20$, whose nearest momentum is $8^\circ$ away, needs about 1900. Sizes with a momentum almost on $k^*$
+are harder than the trend: $L=24$ ($0.6^\circ$ away) by a factor of 14, and $L=44$ ($0.05^\circ$) by about 600. Before
+$t^*_0$ the echo dips lower still, as B7 found at $L=14$: its minimum on $[0.5,1.5]$ is 2.5 to 7 times below its value
+at $t^*_0$, at every size up to 100.
+
+With $10^4$ shots per time point, as in this project, ten polarized shots at $t^*_0$ are within reach up to $L=22$ and
+not beyond. The right panel of the echo figure shows the kink emerging only between $L=50$ and 1000, and already at
+$L=50$ the lower bound is about $4\times10^7$ shots per time point; at $L=100$ it is $10^{15}$. Larger systems make the
+transition sharper and the snapshots that show it exponentially rarer.
+""")
+
 # ---------------------------------------------------------------- verdict
 md(r"""
 ## Verdict on the predictions
@@ -573,6 +654,9 @@ Part B, the echo:
    $1.7^\circ$ from $k^*$, and it comes earlier than $t^*_0$.
 9. **Finite size (B8–B10): held.** $L=14$ overshoots, $L=10$ undershoots, early times agree, $L=1000$ is within 0.004.
 10. **Control and long-time limit (B11, B12): held.** No cusp inside the ferromagnet; $\lambda_\infty\to0.220$.
+
+Section C is a follow-up computation, not a prediction. Its two checks pass: the review's table is reproduced, and the
+cost of catching polarized shots at $t^*_0$ grows as $e^{L\lambda_\infty(t^*_0)}$, a factor of 10 every 7 sites.
 
 The fully polarized fraction is an $L$-point quantity: it is the probability that all $L$ spins agree. PCA, which sees only
 $\langle Z_iZ_j\rangle$, cannot extract it, and its first eigenvalue ($\langle m^2\rangle$) shows nothing special at
