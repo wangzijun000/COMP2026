@@ -144,7 +144,7 @@ more so as $T$ grows. Part II asks when the error bar can be believed.</p>
     even when its sample ESS looks healthy. In 2D, drawing 5% of the samples from a broad Gaussian gives error bars that
     pass a coverage test at $T=1$ and at every temperature from 0.5 to 2.5, and places $T^*$ at $1.9977\pm0.0034$.</li>
     <li><strong>In more dimensions the error bar on $\ln Z$ fails first.</strong> Over 100 runs, it holds up to $d=8$
-    and fails at 16; the one on $\Delta F$ holds up to 16; nothing holds at 32. Safety nets mixed in through the flow
+    and fails at 16; the one on $\Delta F$ holds up to 16; nothing holds at 32. Defensive components mixed in through the flow
     do not help, because the flow's density drops steeply near the edge of well B and anything pushed through the
     flow inherits the drop.</li>
   </ul>
@@ -157,11 +157,11 @@ $\int p^2/q &lt; \infty$. In 2D this integral can be computed on a grid. For eve
 orders of magnitude as the grid was extended from $|y|&lt;8$ to $|y|&lt;16$: the variance is infinite. The flow's
 tails in $y$ are too narrow, so the rare large weights sit where no sample ever goes, and the sample ESS looks healthy
 precisely because it never sees them.</p>
-<p>The fix is <strong>defensive importance sampling</strong> (Hesterberg, Technometrics 37, 185, 1995): draw 5% of the
-samples from a broad Gaussian $\mathcal N(0,2^2I)$. That bounds the weights and makes $\int p^2/q$ converge; the sample
-ESS, 0.937, equals the grid value $1/\int p^2/q$. Finite variance is necessary for an accurate error bar, but it does not
+<p>The fix is a <strong>defensive mixture</strong> (Hesterberg, Technometrics 37, 185, 1995): draw 5% of the
+samples from a broad Gaussian $\mathcal N(0,2^2I)$, the defensive component. That bounds the weights and makes $\int p^2/q$ converge; the sample
+ESS, 0.937, equals the grid value $1/\int p^2/q$. Finite variance is necessary for an honest error bar, but it does not
 guarantee one at a finite sample size, so I tested the error bars directly. Over 100 independent runs, the $\pm2\sigma$
-interval of this mixture contains the exact $\ln Z$ 92 times and the exact $\Delta F$ 96 times. Accurate error bars give
+interval of this mixture contains the exact $\ln Z$ 92 times and the exact $\Delta F$ 96 times. Honest error bars give
 95 on average, and fewer than 90 about 1% of the time. The pure flow's $\ln Z$ interval contains it 63 times.</p>
 <div class="stats">
   <div class="stat"><div class="num">0.7437</div><div class="what">exact $\Delta F$ (quadrature)</div></div>
@@ -172,8 +172,8 @@ interval of this mixture contains the exact $\ln Z$ 92 times and the exact $\Del
 <p><strong>The temperature test, redone.</strong> The broad Gaussian has variance 4 in every direction. Its weights stay
 bounded while $p$'s widest conditional variance in $y$, $Te$, is below 4, which holds up to $T=4/e\approx1.47$. The
 variance remains finite for $T&lt;8/e\approx2.94$. The coverage experiment tests whether this is enough at our sample
-size. With the safety net, the same flow, run with the same 50 seeds, passes at every one of the 21 temperatures:
-44 to 50 of the 50 intervals contain the exact $\Delta F$, against 47.7 expected for accurate error bars, and the mean
+size. With the defensive mixture, the same flow, run with the same 50 seeds, passes at every one of the 21 temperatures:
+44 to 50 of the 50 intervals contain the exact $\Delta F$, against 47.7 expected for honest error bars, and the mean
 z-score stays between $-0.11$ and $+0.33$. The zero crossing of the mean curve lands at $T^*=1.9977\pm0.0034$ (bootstrap
 over the 50 runs). The price is ESS, which falls from 0.94 at $T=1$ to 0.15 at $T=2.5$.</p>
 <figure class="wide">
@@ -187,15 +187,15 @@ over the 50 runs). The price is ESS, which falls from 0.94 at $T=1$ to 0.15 at $
 trained flow, I expected the mixture to be biased high at $T=2.5$ and its zero crossing to lie above 2. Neither shows up in 50
 runs. At $T=2.5$ the two means differ by about two standard errors, which a fluctuation in ten runs can explain.</p>
 
-<h2 id="dimensions"><span class="step">6 · More dimensions · extension</span>Does the safety net still work in more dimensions?</h2>
+<h2 id="dimensions"><span class="step">6 · More dimensions · extension</span>Does the defensive mixture still work in more dimensions?</h2>
 <p>Real systems have many more coordinates than two. I added $d-2$ harmonic "solvent" modes, $\tfrac12\sum_j k_jr_j^2$
 with stiffnesses from 1/4 to 4, that do not couple to $(x,y)$. That leaves $\Delta F$ unchanged and shifts $\ln Z$ by a
 known amount, so both are still exact, but no grid is possible beyond 2D. The seed found that the pure flow's $\ln Z$
 came out 1.3–2.1$\sigma$ low at every $d$ up to 16, the infinite variance seen without a grid, and that with the same
 training budget the mixture's ESS halved by $d=16$.</p>
 
-<h3>Safety nets shaped by the flow</h3>
-<p>A fixed broad Gaussian ignores what the flow has learned. The extension first tried a defensive part that goes
+<h3>Defensive components shaped by the flow</h3>
+<p>A fixed broad Gaussian ignores what the flow has learned. The extension first tried a defensive component that goes
 through the flow: mix in latent space and push both parts through the same map,
 $\mathbf z\sim(1-\varepsilon)\,\mathcal N(0,I)+\varepsilon\,c(\mathbf z)$, $\mathbf r=f(\mathbf z)$, which keeps the
 density exact and cheap:</p>
@@ -203,10 +203,10 @@ density exact and cheap:</p>
 <p>For $c$ I used wider Gaussians and a Student-t with $\nu=5$, whose polynomial tails bound the weights for any flow with
 bounded log-scales. A tail analysis of the flow predicted how wide a latent Gaussian must be, $\tau_c=2.29$, and the grid
 confirmed it on both sides. In 2D the wide latent Gaussians worked. From $d=8$ on, none of the latent mixtures protected
-$\ln Z$ much better than the pure flow, and the Student-t failed three predictions: it was not honest, it cost ESS,
+$\ln Z$ much better than the pure flow, and the Student-t failed three predictions: its error bars were not honest, it cost ESS,
 and in 2D its ESS was 0.700, not the 0.937 I expected.</p>
 <figure class="wide">
-  <img src="fig/bg_ext_tails.png" alt="Left: growth of the grid integral of p squared over q from |y| below 16 to |y| below 24, against the latent width tau, with the predicted threshold tau_c = 2.29 dashed. Right: log densities along a cut through the worst weight at d = 4: the target, the flow, and the defensive parts of four samplers.">
+  <img src="fig/bg_ext_tails.png" alt="Left: growth of the grid integral of p squared over q from |y| below 16 to |y| below 24, against the latent width tau, with the predicted threshold tau_c = 2.29 dashed. Right: log densities along a cut through the worst weight at d = 4: the target, the flow, and the defensive components of four samplers.">
   <figcaption>Left: growth of the grid $\int p^2/q$ from $|y|&lt;16$ to $|y|&lt;24$ for latent widths $\tau$; the dashed line is
   the threshold computed from the flow's tail slopes, and points at the bottom have converged. Right: $d=4$, a cut along
   $y$ through the largest weight of the worst Student-t run. The flow's density (dashed) falls away from $p$ just past
@@ -217,7 +217,7 @@ in well B, 2.9 conditional standard deviations out, near the edge of $p$'s bulk.
 $e^{16}$ within 0.4 in $y$, and the flow maps the point far out into its latent tail, $|\mathbf z|=5.8$. Anything mixed
 in latent space goes through the same drop: the Student-t is still $e^{8.9}$ below $p$ there, so this one sample weighs
 about 7000 times the average. The two Gaussians in configuration space never see the drop.</p>
-<p>That pointed to a defensive part in configuration space, as in the seed, but shaped by the flow: a Gaussian with the
+<p>That pointed to a defensive component in configuration space, as in the seed, but shaped by the flow: a Gaussian with the
 mean of the flow's samples and four times their variances. Its weights are bounded whatever the flow does in its
 tails, and the stiff solvent modes are no longer 16 times too wide.</p>
 
@@ -234,8 +234,8 @@ time.</p>
 </figure>
 <ul>
   <li><strong>$\ln Z$ fails first.</strong> Both Gaussians pass up to $d=8$ (the fixed one with exactly 90) and fail at
-  $d=16$: 76 for the fixed Gaussian, 84 for the adapted one. Ten runs had put the adapted Gaussian inside the honest band
-  at $d=16$; a hundred show its error bars there are too small. The pure flow fails at every $d$, 2D included, and so
+  $d=16$: 76 for the fixed Gaussian, 84 for the adapted one. Ten runs had suggested that the adapted Gaussian's error bars
+  were honest at $d=16$; a hundred show they are too small. The pure flow fails at every $d$, 2D included, and so
   does the latent Student-t.</li>
   <li><strong>$\Delta F$ holds to $d=16$</strong> for both Gaussians (92 to 97), most likely because it is a ratio, in
   which an error common to both wells cancels. At $d=32$ every sampler fails, $\Delta F$ included: 37 to 47 of 100, biased high by about
