@@ -13,3 +13,6 @@
 !build_anharmonic_nb.py
 !ext_results/
 !ext_results/*.npz
+!agents.py
+!build_nb.py
+!test_trap.py

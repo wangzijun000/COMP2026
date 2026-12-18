@@ -13,3 +13,5 @@
 !build_ext_nb.py
 !ext_results/
 !ext_results/*.npz
+!build_nb.py
+!test_tfim.py

@@ -120,6 +120,30 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85
 footer .inner { max-width: 1080px; margin: 0 auto; padding: 1.4rem; }
 footer a { color: var(--muted); }
 
+.part { display: flex; align-items: center; gap: 0.8rem; margin: 3.8rem 0 0; font-family: var(--sans); font-size: 0.82rem;
+  font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--navy); }
+.part::after { content: ""; flex: 1; height: 2px; background: var(--navy); }
+.part span { color: var(--orange); }
+article > .part:first-child { margin-top: 0.4rem; }
+.part + h2 { border-top: none; margin-top: 1.2rem; }
+
+.tablewrap { overflow-x: auto; margin: 1.1rem 0; }
+table.data { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+table.data th, table.data td { padding: 0.42rem 0.6rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.data th:first-child, table.data td:first-child { text-align: left; }
+table.data th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600;
+  white-space: normal; vertical-align: bottom; }
+table.data.text td { text-align: left; white-space: normal; }
+table.data td.bad { color: var(--orange); font-weight: 600; }
+
+table.map { width: calc(100% + 1rem); margin: 1.2rem -0.5rem; border-collapse: separate; border-spacing: 0.5rem; font-size: 0.93rem; }
+table.map th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600;
+  text-align: left; vertical-align: bottom; }
+table.map tr + tr th { vertical-align: middle; }
+table.map td { background: var(--tint); border-radius: 6px; padding: 0.7rem 0.9rem; vertical-align: top; line-height: 1.45; }
+table.map td a { text-decoration: none; }
+table.map td .n { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; color: var(--orange); }
+
 @media (max-width: 760px) {
   .hero h1 { font-size: 2rem; }
   figure.wide { margin-left: 0; margin-right: 0; }
@@ -128,5 +152,7 @@ footer a { color: var(--muted); }
   table.checks tr:has(th) { display: none; }
   table.checks tr { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
   table.checks td { border: none; padding: 0.1rem 0; }
+  table.map { font-size: 0.86rem; }
+  table.map td { padding: 0.55rem 0.6rem; }
 }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; }

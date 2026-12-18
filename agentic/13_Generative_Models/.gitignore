@@ -16,3 +16,5 @@
 !ext_results/
 !ext_results/*.pt
 !ext_results/*.npz
+!build_nb.py
+!test_bg.py
