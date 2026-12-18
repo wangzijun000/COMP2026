@@ -55,7 +55,8 @@ Real traps and real experiments usually have no exact solution, and an agent tra
   <li><strong>Slow enough, the work goes negative.</strong> The agent turns heat from the bath into work using its
   measurements. My prediction, written before running, was a limit of $-10$; the result was $-8.08$. The trap inherits
   the bead's random walk and still has to end at $\Delta\lambda$, and a hand-derived closed form for that matches the
-  solver to six digits.</li>
+  solver to six digits. Abreu and Seifert analysed this kind of engine, a trapped bead driven by measuring it
+  (EPL 94, 10001, 2011).</li>
   <li><strong>Sample cost.</strong> Fitted Q-iteration needed $2\times10^6$ transitions, REINFORCE and tabular Q-learning
   about $10^8$. Generalization buys sample efficiency, but only FQI was handed the right function class.</li>
 </ul>

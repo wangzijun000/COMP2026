@@ -80,7 +80,8 @@ $\int p^2/q &lt; \infty$. On the grid this integral can be computed. For every p
 of magnitude as the grid was extended from $|y|&lt;8$ to $|y|&lt;16$: the variance is infinite. The flow's Gaussian tails
 in $y$ are too narrow, so the rare large weights sit where no sample ever goes, and the sample ESS looks healthy
 precisely because it never sees them.</p>
-<p>The fix is <strong>defensive importance sampling</strong>: draw 5% of the samples from a broad Gaussian. That bounds the
+<p>The fix is <strong>defensive importance sampling</strong> (Hesterberg, Technometrics 37, 185, 1995): draw 5% of the
+samples from a broad Gaussian. That bounds the
 weights, makes $\int p^2/q$ converge (ESS 0.937, equal to the grid value), and makes the error bars mean what they say.
 I tested this with ten independent seeds: honest error bars give z-scores with mean 0 and spread 1.</p>
 <div class="stats">
@@ -189,7 +190,7 @@ honest.</p>
 the pure flow's in the same seed, one of its defensive samples has found a weight the flow never reaches. At $d=16$, in
 seed 102, the fixed Gaussian has an ESS of 0.135 against the pure flow's 0.669, and a $\ln Z$ z-score of $+0.5$ against
 $-2.0$. The pure flow's ESS is higher because it misses those weights, as in 2D, where its sample ESS averaged 0.83
-although its weights have infinite variance. The Pareto $\hat k$ diagnostic did not catch this either: it changed with
+although its weights have infinite variance. The Pareto $\hat k$ diagnostic (Vehtari <em>et al.</em>, JMLR 25, 72, 2024) did not catch this either: it changed with
 the dimension, not with the sampler. At $d=32$ every sampler fails, now including $\Delta F$ (mean z-scores $+1.5$ to
 $+2.4$). In one seed a single flow sample, shared by all of them, carries almost all the weight.</p>
 
