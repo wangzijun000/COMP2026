@@ -1,0 +1,182 @@
+<article>
+
+<h2><span class="step">The question</span>What is the cheapest way to move an optical trap?</h2>
+<p>A bead in water is held by a harmonic laser trap, $U=\tfrac12(x-\lambda)^2$ (units $k=\gamma=k_BT=1$). The trap
+centre has to move from 0 to $\Delta\lambda=5$ in time $t_f=2$, which is two relaxation times, so the bead cannot keep up.
+Translating a harmonic trap leaves its free energy unchanged, so all the work done is dissipated as heat. Which
+protocol $\lambda(t)$ wastes the least?</p>
+<figure class="narrow">
+  <img src="fig/trap_schematic.png" alt="Schematic: a bead in a harmonic optical trap in water, lagging behind the trap centre while the trap is dragged from 0 to 5.">
+  <figcaption>The bead lags behind the trap centre. The lag is what costs work.</figcaption>
+</figure>
+
+<h2><span class="step">The exact answer</span>Jump, ramp, jump</h2>
+<p>The answer, due to Schmiedl and Seifert (PRL 98, 108301, 2007), is not constant speed. The optimal protocol jumps
+ahead at the start, so the bead moves at full speed immediately. It ramps at constant speed, and it jumps to the end
+at $t_f$, leaving the bead halfway: after $t_f$ the bead relaxes the rest of the way for free. It costs
+$\Delta\lambda^2/(t_f+2)=6.25\,k_BT$, against 7.10 for constant speed.</p>
+<figure class="wide">
+  <img src="fig/trap_lag_intuition.png" alt="Left: trap and mean bead position for constant speed and the optimal protocol. Right: bead speed, rising for constant speed and flat for the optimum.">
+  <figcaption>Left: trap position (solid) and mean bead position (dashed) for constant speed (grey) and the optimum (black).
+  Right: the dissipated power is the bead's speed squared, and the optimum keeps it constant.</figcaption>
+</figure>
+
+<h2><span class="step">The method</span>Three boxes</h2>
+<p>I cut the protocol into $N=20$ held values and made it a Markov decision process with reward $-w_k$, the work of each
+move. The project then runs on three boxes:</p>
+<ul>
+  <li><strong>Simulator:</strong> a protocol goes in, the work it costs comes out. Between moves the bead's motion is
+  integrated exactly, so there is no time-step error.</li>
+  <li><strong>Exact solver:</strong> the best possible work for each setting. In the harmonic trap this is one linear solve
+  for a blind protocol, and a backward Bellman recursion for a policy that watches the bead. This is the answer key.</li>
+  <li><strong>RL agent:</strong> it only ever sees the work it paid, and it learns a protocol.</li>
+</ul>
+<p>Every RL result is graded against the answer key. That is the reason for choosing a solvable problem first.
+Real traps and real experiments usually have no exact solution, and an agent trained there cannot be checked.</p>
+
+<h2><span class="step">Results of the seed</span>What the agents found in the harmonic trap</h2>
+<figure class="narrow">
+  <img src="fig/trap_c03_0.png" alt="Top: optimal protocol, constant speed, REINFORCE protocol and three feedback runs. Bottom: learning curves of open-loop and feedback REINFORCE against exact optima.">
+  <figcaption>Top: the REINFORCE protocol (blue) lands on the exact optimum (black) with both jumps. Thin orange lines are
+  three runs of the exact feedback policy, each reacting to its own bead. Bottom: exact mean work of each agent's
+  current policy during training.</figcaption>
+</figure>
+<div class="stats">
+  <div class="stat"><div class="num blue">≥ 99.5%</div><div class="what">of the saving over constant speed, blind REINFORCE, 5 seeds</div></div>
+  <div class="stat"><div class="num orange">0.78 $k_BT$</div><div class="what">value of watching the bead: 6.25 → 5.47 (Bellman)</div></div>
+  <div class="stat"><div class="num orange">98.7%</div><div class="what">of that gain captured by feedback REINFORCE, 4 seeds</div></div>
+  <div class="stat"><div class="num">$t_f &gt; 6.54$</div><div class="what">feedback makes the mean work negative: an information engine</div></div>
+</div>
+<ul>
+  <li><strong>The blind agent rediscovers the jumps</strong> from noisy work samples alone. It finds the optimal work long
+  before it pins down the optimal protocol, because the work landscape is shallow in every direction.</li>
+  <li><strong>A measurement is worth work.</strong> The exact feedback policy corrects each thermal kick; averaged over the
+  noise it follows the blind optimum. The saving comes from the corrections.</li>
+  <li><strong>Slow enough, the work goes negative.</strong> The agent turns heat from the bath into work using its
+  measurements. My prediction, written before running, was a limit of $-10$; the result was $-8.08$. The trap inherits
+  the bead's random walk and still has to end at $\Delta\lambda$, and a hand-derived closed form for that matches the
+  solver to six digits.</li>
+  <li><strong>Sample cost.</strong> Fitted Q-iteration needed $2\times10^6$ transitions, REINFORCE and tabular Q-learning
+  about $10^8$. Generalization buys sample efficiency, but only FQI was handed the right function class.</li>
+</ul>
+<figure>
+  <img src="fig/trap_c28_0.png" alt="Mean work versus drag time for constant speed, the open-loop optimum and the feedback optimum, which crosses zero at t_f = 6.54.">
+  <figcaption>Mean work versus drag time. The feedback optimum (orange) crosses zero at $t_f=6.54$.</figcaption>
+</figure>
+
+<!-- ============================================================ EXTENSION -->
+<h2><span class="step">Extension</span>What if the trap is not harmonic?</h2>
+<p>After the talk the obvious question was how much of this depends on the trap being harmonic. Real optical traps are
+harmonic only near their centre. I kept the same MDP and changed the potential, using two families that both contain the
+seed as a limit:</p>
+<ul>
+  <li><strong>Stiff:</strong> $U(y)=\tfrac12y^2+\tfrac14\alpha y^4$, with $y=x-\lambda$. Harmonic at $\alpha=0$.</li>
+  <li><strong>Soft:</strong> $U(y)=s^2\ln\cosh(y/s)$. Its restoring force $-s\tanh(y/s)$ is linear near the centre and saturates
+  at $s$, as a real trap's does beyond its linear range. Harmonic as $s\to\infty$.</li>
+</ul>
+<p>Now the bead's distribution is not Gaussian, the mean has no closed equation, and there is no formula for the
+optimum. Both the answer key and the agent have to cope with that. The plan, with a verification for each step and
+the predictions, was committed before any code ran:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
+
+<h3>A new answer key: Fokker–Planck on a grid</h3>
+<p>On a fixed grid the Fokker–Planck equation becomes a master equation between neighbouring cells. I used
+Scharfetter–Gummel rates, which obey detailed balance with $e^{-U}$ exactly and stay bounded where the force is large.
+Holding the trap for one interval multiplies the density by a matrix exponential. A jump changes $U$ at fixed $x$, so its
+mean work is a sum over the grid. The map from the 20 held values to $\langle W\rangle$ is then differentiable end to end
+in PyTorch, and L-BFGS finds the optimal protocol in about a minute. In the harmonic limit the grid reproduces the exact
+seed results, with an error that falls as $h^2$ (about $10^{-3}$ at the spacing used), and the optimizer returns the
+seed's $u^*$.</p>
+
+<h3>The jumps survive, and move in opposite directions</h3>
+<figure class="wide">
+  <img src="fig/ext_protocols.png" alt="Optimal protocols in stiff traps (left) and soft traps (right), compared with the harmonic optimum, with mean bead positions dashed.">
+  <figcaption>Optimal protocols (steps) and mean bead positions (dashed) for three stiff traps (left) and three soft traps
+  (right), against the harmonic optimum (black).</figcaption>
+</figure>
+<p>Both jumps survive in all six traps. A stiff trap pulls harder for the same lag, so it needs a smaller first jump. It
+also drags the bead further before letting go, because leaving the bead behind is expensive when the potential grows
+like $y^4$. A soft trap's final jump is cheap, since its potential grows only linearly far out, so it leaves the bead
+further back and drags more slowly. Stiff traps cost more work than the harmonic one (up to 9.36 at $\alpha=1$), soft
+traps less (down to 3.09 at $s=1$).</p>
+<p>One of my written checks failed here. I had required the final jump to stay above 0.5, and at $\alpha=1$ it is 0.46. A
+held value is the protocol at the middle of its interval, so the jump seen with 20 steps carries an offset of half a ramp
+step. Doubling to 40 steps and extrapolating removes it; the same recipe returns the exact 1.25 in the harmonic trap. The
+final jump persists: about 0.50 at $\alpha=0.3$ and 0.32 at $\alpha=1$. It survives but shrinks with stiffness, and my
+threshold was too generous.</p>
+
+<h3>How far the harmonic intuition carries</h3>
+<p>Before running I wrote down a mean-field estimate. If the bead's distribution kept its shape and simply moved, the
+drag would cost $\int\dot m^2\,dt$ in any potential, and only the final jump would depend on $U$:
+$\langle W\rangle\approx\min_{m_f}\big[m_f^2/t_f+U(\Delta\lambda-m_f)\big]$, with the bead at constant speed in between.</p>
+<figure class="wide">
+  <img src="fig/ext_meanfield.png" alt="Left: mean bead speed during the optimal protocol in each trap. Right: mean work of constant speed, of the harmonic protocol, of each trap's optimum, and the mean-field estimate.">
+  <figcaption>Left: in the harmonic trap the bead moves at exactly constant speed; in the others it speeds up. Right: work
+  of constant speed (grey), of the harmonic protocol run in the wrong trap (orange rings), of each trap's own optimum
+  (black), and the mean-field estimate (bars).</figcaption>
+</figure>
+<p>The estimate gets the direction of every effect right, and where the bead is left to within about 0.1. Its error in
+the work has the sign that Jensen's inequality predicts: averaging the $y^4$ term over a bead of finite width adds work,
+while the saturating $\ln\cosh$ subtracts it. The other half of the prediction <strong>failed</strong>. The bead does not
+move at constant speed in a non-harmonic trap. It speeds up during the ramp, by a few percent in the mild traps and by
+about 20% at $s=1$. The fixed-shape assumption is what breaks.</p>
+
+<h3>The textbook protocol in the wrong trap</h3>
+<p>An experimentalist who assumes a harmonic trap would run the seed's protocol. In a mildly soft trap that is nearly
+optimal. In a stiff trap it is close to useless. At $\alpha=0.3$ it captures only <strong>23%</strong> of the available
+saving over constant speed. At $\alpha=1$ it costs 12.29, more than constant speed (10.34), because its large first jump is
+exactly wrong when the force grows like $y^3$.</p>
+
+<h3>REINFORCE where there is no closed form</h3>
+<figure class="wide">
+  <img src="fig/ext_rl.png" alt="Left: excess work of REINFORCE protocols during training in the stiff and soft traps, on a log scale. Right: learned protocols against the grid optima.">
+  <figcaption>Left: excess work over the grid optimum during training, three seeds per trap; dotted lines mark the harmonic
+  protocol in each trap. Right: learned protocols (Polyak averages) against the grid optima (dashed).</figcaption>
+</figure>
+<p>The same open-loop REINFORCE as in the seed, now running on Langevin trajectories, does not know which trap it is in and
+does not need to. In the stiff trap at $\alpha=0.3$ and the soft trap at $s=1$, every seed lands on the grid optimum:
+98.3–98.5% of the available saving in the stiff trap and 98.6–99.2% in the soft one. In the stiff trap it passes the
+textbook protocol within the first 100 updates. This is the case the seed was built for: a problem with no formula, where the agent's answer
+is still checked, here against a numerical answer key.</p>
+
+<div class="callout orange">
+  <p class="label">Verdict on the predictions</p>
+  <p><strong>Held:</strong> stiff traps cost more and drag the bead further, soft traps cost less and leave it behind;
+  REINFORCE reaches at least 95% of the saving without a closed form.</p>
+  <p><strong>Held, but my check failed as written:</strong> the jumps survive in every trap, but at $\alpha=1$ the final jump
+  (0.46) fell below the 0.5 I required. More steps show that it persists.</p>
+  <p><strong>Failed:</strong> "the ramp is universal." The bead speeds up during the ramp in every non-harmonic trap.</p>
+</div>
+
+<h2><span class="step">Verification</span>How I know it is right</h2>
+<p>The seed notebook runs 49 automated checks, all passing. The extension notebook runs 23, and 22 pass. The one that
+fails is a prediction, kept as I wrote it. The ones that carry the argument:</p>
+<table class="checks">
+  <tr><th>check</th><th>result</th></tr>
+  <tr><td>simulated mean work and $\mathrm{Var}\,W=2\langle W\rangle$ match the exact values, three protocols</td><td class="pass">within $3\sigma$</td></tr>
+  <tr><td>REINFORCE gradient is unbiased ($\chi^2$ against the exact gradient)</td><td class="pass">$\chi^2/\text{dof}=0.49$</td></tr>
+  <tr><td>Bellman value reproduced by exact moment propagation and by simulation</td><td class="pass">$10^{-10}$; $3\sigma$</td></tr>
+  <tr><td>information-engine limit equals the hand-derived closed form</td><td class="pass">$10^{-6}$</td></tr>
+  <tr><td>extension: grid converges to the exact harmonic $\langle W\rangle$ as $h^2$; optimizer returns $u^*$</td><td class="pass">pass</td></tr>
+  <tr><td>extension: Langevin simulator agrees with the grid at the optimum, stiff and soft traps</td><td class="pass">within $3\sigma$</td></tr>
+  <tr><td>extension: REINFORCE reaches ≥ 95% of the saving, 3 seeds in each trap</td><td class="pass">pass</td></tr>
+  <tr><td>prediction: −10 for the information engine</td><td class="miss">missed (−8.08)</td></tr>
+  <tr><td>prediction: the bead moves at constant speed in any trap</td><td class="miss">failed</td></tr>
+  <tr><td>prediction: the final jump stays above 0.5 in every trap</td><td class="miss">failed at $\alpha=1$ (0.46)</td></tr>
+</table>
+
+<h2><span class="step">Next</span>Where I would push</h2>
+<ul>
+  <li><strong>Feedback in non-harmonic traps.</strong> For any translated trap the decision still does not depend on
+  $\lambda_{\rm prev}$, so the optimal feedback policy is a one-dimensional dynamic program on the grid. It would show how much
+  the best linear policy, which is exact in the harmonic trap, loses.</li>
+  <li><strong>A double-well trap,</strong> where dragging means pushing the bead over a barrier. This connects to the
+  free-energy problem of <a href="boltzmann-generator.html">Project 2</a>.</li>
+  <li><strong>Changing the stiffness</strong> instead of the position, where $\Delta F\neq0$.</li>
+</ul>
+<p>Notebooks: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Optimal_Trap_Dragging.ipynb">Optimal_Trap_Dragging.ipynb</a> (seed) ·
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Trap_Dragging.ipynb">Anharmonic_Trap_Dragging.ipynb</a> (extension) ·
+code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/12_Reinforcement_Learning">agentic/12_Reinforcement_Learning</a> ·
+talk from Dec 8: <a href="files/talk/index.html">slides</a></p>
+
+</article>

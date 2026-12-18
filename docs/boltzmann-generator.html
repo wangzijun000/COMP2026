@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boltzmann generator · Wang Zijun</title>
+<link rel="stylesheet" href="style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="index.html">Wang Zijun · Portfolio</a>
+  <nav><a href="index.html">Home</a><a href="trap-dragging.html">Trap dragging</a><a href="boltzmann-generator.html" class=active>Boltzmann generator</a><a href="ising-snapshots.html">Ising snapshots</a><a href="workflow.html">How I worked</a></nav>
+</div></header>
+<section class="hero"><div class="inner">
+  <p class="kicker">Project 2 · Generative models</p>
+  <h1>Crossing a free-energy barrier with a normalizing flow</h1>
+  <p class="lede">A particle in a double well stays in one well for thousands of relaxation times. A normalizing flow samples both wells at once, and its exact density turns every sample into an unbiased reweighting estimate of the free-energy difference, provided the weights are honest.</p>
+  
+</div></section>
+<main>
+<article>
+
+<h2><span class="step">The question</span>How different are the two wells, in free energy?</h2>
+<p>A Brownian particle moves in the plane with the potential</p>
+<p>$$E(x,y) = a\,(x^2-1)^2 + c\tanh x + \tfrac12\,e^{-\lambda\tanh x}\,y^2,\qquad a=8,\ c=1,\ \lambda=1,\ k_BT=1 .$$</p>
+<p>Along $x$ it is a double well with a barrier of about $8\,k_BT$. Well A ($x&lt;0$) is lower in energy and stiff in $y$.
+Well B is higher by about $1.5\,k_BT$ but soft in $y$, so it carries more entropy. The free-energy difference
+$\Delta F = F_B - F_A$ is therefore not the energy difference, and the question is what it is.</p>
+<p>The standard tool fails here. A Langevin simulation samples the right distribution eventually, but crossings of
+an $8\,k_BT$ barrier are so rare that after 20 relaxation times about 3% of walkers started in A have reached B,
+and about 95% of those started in B are still there. The true occupation of B is 32%.</p>
+
+<figure class="wide">
+  <img src="fig/bg_c04_0.png" alt="Left: contour plot of the potential, with a stiff well A and a wide well B. Right: the free-energy profile F(x) at four temperatures.">
+  <figcaption>The potential (left) and the free-energy profile $F(x)$ after integrating out $y$ (right). The entropy of
+  the soft $y$ mode tilts $F(x)$; at $T^*=2$ the two tilts cancel and $\Delta F=0$ exactly.</figcaption>
+</figure>
+
+<h2><span class="step">The exact answer</span>Why this problem can be graded</h2>
+<p>At fixed $x$ the $y$ mode is Gaussian, so integrating it out leaves a one-dimensional integral. That gives
+$\ln Z$, $\ln Z_A$, $\ln Z_B$ and $\Delta F = 0.7437$ at $T=1$ to quadrature precision. In two dimensions the
+flow's own density can also be evaluated on a grid, so for any trained flow the exact $\mathrm{KL}(q\|p)$,
+$\mathrm{KL}(p\|q)$ and $\int p^2/q$ are available. That last integral decides whether the importance weights have
+finite variance at all.</p>
+
+<h2><span class="step">The method</span>A sampler that knows its own probabilities</h2>
+<p>A <strong>Boltzmann generator</strong> (Noé, Olsson, Köhler and Wu, <em>Science</em> 365, eaaw1147, 2019) is a normalizing
+flow $\mathbf r = f_\theta(\mathbf z)$ from a latent Gaussian to configurations. I wrote it as RealNVP with eight
+affine coupling layers. Because $f_\theta$ is invertible, every sample comes with its exact density $q_\theta(\mathbf r)$, and
+reweighting by $w = e^{-\beta E}/q_\theta$ turns an imperfect flow into exact averages:</p>
+<p>$$Z = \mathbb E_q[w],\qquad \Delta F = -T\ln\frac{\sum_{B} w}{\sum_{A} w}.$$</p>
+<p>Training only controls the variance of the estimate, not its bias. The flow can be trained in two ways, and each
+fails in its own way.</p>
+
+<h2><span class="step">Results</span>Two ways to fail, and their combination</h2>
+<figure class="wide">
+  <img src="fig/bg_c26_0.png" alt="Four density panels: exact p with mass 0.322 in B; reverse-KL flow with no mass in B; forward-KL flow with mass 0.5 in B; Boltzmann generator with mass 0.325 in B.">
+  <figcaption>From left: the exact density, the flow trained on the energy alone, the flow trained on Langevin data alone, and
+  the Boltzmann generator (data first, then energy). Titles give the mass each puts in well B.</figcaption>
+</figure>
+<ul>
+  <li><strong>Energy alone (reverse KL) collapses into one well.</strong> The loss $\beta F_q=\mathbb E_q[\beta E+\log q]$ is an
+  expectation over the flow's own samples, so a well with no samples is invisible to it. I predicted the converged loss
+  before training: if the flow becomes $p$ restricted to A, then $\beta F_q = -\ln Z_A$. It converged to
+  $-0.15766 \pm 0.00010$ against the predicted $-0.15856$, and the grid puts $3\times10^{-6}$ of its mass in B.</li>
+  <li><strong>Data alone (forward KL) learns the wrong ratio.</strong> The Langevin data are 50/50 between the wells because the
+  walkers never cross, so the flow puts 0.500 in B, against the Boltzmann value of 0.322. Read off the flow directly,
+  $\Delta F \approx 0$. Reweighting, which needs the exact $q$, moves it to $0.7442 \pm 0.0046$.</li>
+  <li><strong>Both in sequence fix both.</strong> Fine-tuning the data-trained flow with the energy loss moves its mass in B
+  from 0.500 to 0.325, and lowers both KL divergences.</li>
+</ul>
+
+<h2><span class="step">The hard part</span>Are the error bars honest?</h2>
+<p>An importance-sampling error bar means something only if the weights have finite variance, that is, if
+$\int p^2/q &lt; \infty$. On the grid this integral can be computed. For every pure flow it grew by more than ten orders
+of magnitude as the grid was extended from $|y|&lt;8$ to $|y|&lt;16$: the variance is infinite. The flow's Gaussian tails
+in $y$ are too narrow, so the rare large weights sit where no sample ever goes, and the sample ESS looks healthy
+precisely because it never sees them.</p>
+<p>The fix is <strong>defensive importance sampling</strong>: draw 5% of the samples from a broad Gaussian. That bounds the
+weights, makes $\int p^2/q$ converge (ESS 0.937, equal to the grid value), and makes the error bars mean what they say.
+I tested this with ten independent seeds: honest error bars give z-scores with mean 0 and spread 1.</p>
+<div class="stats">
+  <div class="stat"><div class="num">0.7437</div><div class="what">exact $\Delta F$ (quadrature)</div></div>
+  <div class="stat"><div class="num blue">0.7467 ± 0.0041</div><div class="what">Boltzmann generator, $+0.75\sigma$</div></div>
+  <div class="stat"><div class="num green">0.935</div><div class="what">ESS of the generator with the mixture</div></div>
+  <div class="stat"><div class="num orange">−1.64</div><div class="what">mean z-score of the pure flow's $\ln Z$: biased low</div></div>
+</div>
+<figure class="wide">
+  <img src="fig/bg_c26_1.png" alt="Left: training curves of the variational free energy. Right: free-energy profile, exact curve with forward-KL and Boltzmann-generator estimates.">
+  <figcaption>Left: the reverse-KL loss sits on the one-well bound $-\ln Z_A$ (Step 3) until data show it the second well.
+  Right: the free-energy profile. The data-trained flow has both minima at the same depth (the 50/50 data ratio); the
+  reweighted Boltzmann generator lies on the exact curve.</figcaption>
+</figure>
+
+<h2><span class="step">Further</span>Beyond the grid, and the flow as an MCMC proposal</h2>
+<p><strong>Independence Metropolis.</strong> The same flow can propose fresh, independent configurations for an exact Markov
+chain. The chain switched wells 158,198 times in 400,000 steps, where a Langevin walker crossed with probability about
+0.03 in 20,000 steps. Its $\Delta F$ from counting wells, $0.7397 \pm 0.0037$, agrees with the exact value.</p>
+<p><strong>Higher dimension.</strong> Adding harmonic "solvent" modes up to $d=16$ leaves $\Delta F$ unchanged and keeps $\ln Z$
+exact, but no grid is possible any more. $\Delta F$ stays honest at every $d$, because it is a ratio and a missing large
+weight cancels. $\ln Z$ does not: the pure flow comes out 1.3–2$\sigma$ low at every $d$, which is the infinite variance
+seen without a grid. With the same training budget the mixture's ESS halves by $d=16$.</p>
+<figure class="wide">
+  <img src="fig/bg_c33_0.png" alt="Left: sample ESS versus dimension for mixture and pure flow. Right: mean z-scores of ln Z and Delta F versus dimension, with a grey band for honest error bars.">
+  <figcaption>The same budget buys less in higher dimension (left). Right: mean z-scores over ten seeds; the grey band is
+  where honest error bars put them. The pure flow's $\ln Z$ falls outside it.</figcaption>
+</figure>
+
+<h2><span class="step">Verification</span>How I know it is right</h2>
+<p>The notebook runs 27 automated checks; all pass. The ones that carry the argument:</p>
+<table class="checks">
+  <tr><th>check</th><th>result</th></tr>
+  <tr><td>1D quadrature $\ln Z$ equals the 2D grid</td><td class="pass">to 10 digits</td></tr>
+  <tr><td>flow: $f^{-1}(f(z))=z$, log-det equals the autograd Jacobian, grid mass equals sample fraction</td><td class="pass">pass</td></tr>
+  <tr><td>reverse KL converges to the predicted one-well value $-\ln Z_A$</td><td class="pass">within 0.001</td></tr>
+  <tr><td>pure flows have infinite-variance weights; the mixture's $\int p^2/q$ converges</td><td class="pass">pass</td></tr>
+  <tr><td>mixture z-scores over 10 seeds have mean 0 and spread 1</td><td class="pass">pass</td></tr>
+  <tr><td>Boltzmann generator: $\ln Z$ and $\Delta F$ within $3\sigma$ of exact</td><td class="pass">$+0.65\sigma$, $+0.75\sigma$</td></tr>
+  <tr><td>independence Metropolis $\Delta F$ within $3\sigma$ of exact</td><td class="pass">$-1.07\sigma$</td></tr>
+</table>
+
+<h2><span class="step">Next</span>Where I would push</h2>
+<ul>
+  <li>Spline couplings instead of affine ones. RealNVP leaves thin filaments of mass across the barrier, which cost ESS
+  but not bias.</li>
+  <li>Keep $\ln Z$ honest in high dimension: a mixture whose broad component is adapted to the flow, not a fixed Gaussian.</li>
+  <li>Use the flow on the trap-dragging problem of <a href="trap-dragging.html">Project 1</a>, where Jarzynski's estimator
+  fails for the same reason: the average is carried by trajectories that are never sampled.</li>
+</ul>
+<p>Notebook: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Boltzmann_Generator.ipynb">Boltzmann_Generator.ipynb</a> ·
+code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/13_Generative_Models">agentic/13_Generative_Models</a></p>
+
+</article>
+
+<div class="pager"><a href="trap-dragging.html">← Trap dragging</a><a href="ising-snapshots.html">Ising snapshots →</a></div>
+</main>
+<footer><div class="inner">
+  Wang Zijun · COMP2026 Computational Physics, Fall 2026 ·
+  code and notebooks on <a href="https://github.com/wangzijun000/COMP2026">GitHub</a>
+</div></footer>
+</body>
+</html>

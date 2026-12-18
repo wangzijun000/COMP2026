@@ -1,6 +1,15 @@
-# Track only the project brief and the notebook; everything the
-# agentic session generated alongside them stays local.
+# Track the project brief and the notebook, plus the extension to
+# non-harmonic traps (plan, code, notebook, cached optima) so that the
+# portfolio's extension notebook can be rerun from the repository.
+# Everything else the agentic session generated stays local.
 *
 !.gitignore
 !Optimal_Trap_Dragging.md
 !Optimal_Trap_Dragging.ipynb
+!Anharmonic_Plan.md
+!Anharmonic_Trap_Dragging.ipynb
+!anharmonic.py
+!trap.py
+!build_anharmonic_nb.py
+!ext_results/
+!ext_results/*.npz

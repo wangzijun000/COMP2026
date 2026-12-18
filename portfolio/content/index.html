@@ -1,0 +1,46 @@
+<div class="intro">
+<p>Each project grew from a Friday agentic session of COMP2026 into a longer piece of work. They share one rule.
+Machine learning produces an answer, and something independent of the learning has to say whether that answer is right.
+For each problem I chose a version where the exact answer can still be computed: by a linear solve, a Bellman
+recursion, a quadrature, or a Fokker–Planck equation on a grid. Every result the learning produced was then compared with
+it. Where the exact answer runs out, the same comparison says how far the method can be trusted beyond it.</p>
+</div>
+
+<div class="cards">
+  <a class="card" href="trap-dragging.html">
+    <img src="fig/card_trap.png" alt="Optimal trap protocols: a ramp with a jump at each end, found by reinforcement learning.">
+    <div class="body">
+      <span class="tag rl">Reinforcement learning</span>
+      <h3>Dragging a Brownian bead</h3>
+      <p>An agent that only sees the work it paid rediscovers the jumps of the optimal protocol. New here: stiffer and
+      softer traps, where the textbook protocol fails and there is no closed form.</p>
+    </div>
+  </a>
+  <a class="card" href="boltzmann-generator.html">
+    <img src="fig/card_bg.png" alt="Densities of a normalizing flow in a double-well potential.">
+    <div class="body">
+      <span class="tag gen">Generative models</span>
+      <h3>A Boltzmann generator across a barrier</h3>
+      <p>A normalizing flow samples both wells of a double well and recovers $\Delta F$ by exact reweighting, once its
+      infinite-variance weights are made honest.</p>
+    </div>
+  </a>
+  <a class="card" href="ising-snapshots.html">
+    <img src="fig/card_ising.png" alt="Measurement snapshots of a transverse-field Ising chain at three fields.">
+    <div class="body">
+      <span class="tag unsup">Unsupervised learning</span>
+      <h3>A quantum phase transition in snapshots</h3>
+      <p>PCA on measurement snapshots finds the magnetization and locates $h_c$. What it computed turns out to be the
+      structure factor, fixed by symmetry.</p>
+    </div>
+  </a>
+</div>
+
+<div class="intro">
+<h2 style="font-family: var(--serif); margin-top: 2.5rem;">How to read these pages</h2>
+<p>Each page follows the same order. It states the question, says what the exact answer is and why it can be computed,
+treats the machine-learning method as a box with an input and an output, shows the results, and ends with the checks
+that make me believe them. Predictions written before running are marked as such, including the ones that failed. The
+notebooks and code are on <a href="https://github.com/wangzijun000/COMP2026">GitHub</a>, and every number on these
+pages comes from them. <a href="workflow.html">How I worked</a> describes how I used coding agents to do it.</p>
+</div>

@@ -1,0 +1,47 @@
+<article>
+
+<h2><span class="step">Principle</span>The architect decides what counts as right</h2>
+<p>The course put it as: be the architect, and let the agent be the contractor. In practice that meant three habits.
+The agent wrote most of the code. The decisions about what to compute, and how to tell whether the result was right,
+stayed with me.</p>
+
+<h3>1. Plan in a file, with the verification written down first</h3>
+<p>Each project started from a markdown brief that broke the work into steps. For every step the brief said what would
+verify it before the next step began. The agent was pointed at that file and held to its structure. The extension of
+Project 1 has its plan in the repository as it was written, before any code ran:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
+
+<h3>2. Choose problems with an exact counterpart, and check every number against it</h3>
+<p>The three seed notebooks run 113 automated checks between them (49, 27 and 37), and all of them pass. The extension of
+Project 1 adds 23, of which 22 pass; the one that fails is a prediction, kept as written. A check compares a
+learned or simulated number with an exact one: a closed form, a linear solve, a Bellman recursion, a quadrature, exact
+diagonalization, or a Fokker–Planck grid. Monte Carlo checks use their own error bars, and the error bars themselves are
+tested where that is possible: z-scores over independent seeds, $\chi^2$ over a sweep, bootstrap.</p>
+
+<h3>3. Write the prediction before running, and keep the ones that fail</h3>
+<p>A prediction written after the fact can always be made to fit. Written before, it turns a surprise into information.
+These are the ones that failed or needed a correction, and what replaced them:</p>
+<table class="checks">
+  <tr><th>prediction or assumption</th><th>outcome</th><th>what replaced it</th></tr>
+  <tr><td>Slow feedback dragging tends to $\langle W\rangle\to-N/2=-10$ (Project 1)</td><td class="miss">missed: −8.08</td>
+      <td>The trap inherits the bead's random walk and must still end at $\Delta\lambda$. A hand-derived closed form matches the solver to six digits.</td></tr>
+  <tr><td>The brief's explanation of a coefficient REINFORCE got wrong (Project 1)</td><td class="miss">failed its test</td>
+      <td>Nearly collinear features. Started at the optimum the coefficient stays put, and the drift follows the predicted ridge (correlation 0.93).</td></tr>
+  <tr><td>A solver's ground state is the ground state (Project 3)</td><td class="miss">trap</td>
+      <td>For $h&lt;1$ the solver returns a symmetry-broken mix. The energy check cannot see it; only the parity can.</td></tr>
+  <tr><td>A healthy sample ESS means honest error bars (Project 2)</td><td class="miss">false</td>
+      <td>Every pure flow has infinite-variance weights. A 5% defensive mixture bounds them, verified by z-scores over seeds.</td></tr>
+  <tr><td>The Langevin simulator agrees with the Fokker–Planck grid in a stiff trap (Project 1 extension)</td><td class="miss">5σ off at first</td>
+      <td>The time step was too coarse where the force is large. Refining both sides showed them converging to the same value, and the step now scales with the stiffness.</td></tr>
+  <tr><td>The final jump stays above 0.5 in every trap (Project 1 extension)</td><td class="miss">failed at $\alpha=1$: 0.46</td>
+      <td>Doubling the number of steps shows the jump persists, at about 0.3 in the continuum. It shrinks with stiffness; the threshold was too generous.</td></tr>
+</table>
+
+<h2><span class="step">Tools</span>What I used</h2>
+<p>Claude Code for most of the code and for building the notebooks from scripts, so that every figure can be regenerated.
+Python with NumPy, SciPy and PyTorch (autograd for the flow and for the Fokker–Planck answer key). Plain HTML and CSS
+for this site, built by a short script and served by GitHub Pages.</p>
+<p>The ten-minute talk on Project 1 from December 8 is here as <a href="files/talk/index.html">slides</a>
+(<a href="files/talk/Optimal_Trap_Dragging_slides.pdf">PDF</a>).</p>
+
+</article>

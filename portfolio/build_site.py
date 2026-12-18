@@ -1,0 +1,110 @@
+"""Build the portfolio site into ../docs (served by GitHub Pages from main/docs).
+
+Each page body is an HTML fragment in content/<slug>.html; this script wraps it in the shared header, nav and footer,
+copies style.css and the figures, and writes docs/<slug>.html.
+    ../.conda/bin/python portfolio/build_site.py
+"""
+import shutil
+from pathlib import Path
+
+HERE = Path(__file__).parent
+DOCS = HERE.parent / 'docs'
+REPO = 'https://github.com/wangzijun000/COMP2026'
+
+PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
+    ('index', 'Home', 'Three ML methods, three physics problems',
+     'COMP2026 · Computational Physics · Portfolio',
+     'Three machine-learning methods, three physics problems, every answer checked',
+     'Reinforcement learning, a generative model and unsupervised learning, each pointed at a problem in '
+     'statistical physics where the exact answer can be computed. Each machine-learning result is graded against '
+     'that answer.'),
+    ('trap-dragging', 'Trap dragging', 'Optimal trap dragging',
+     'Project 1 · Reinforcement learning',
+     'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',
+     'Move an optical trap a fixed distance in a fixed time while wasting as little work as possible. An agent '
+     'that only sees the work it paid rediscovers the optimal protocol, and a bead it can watch is worth work. '
+     'The extension asks how much of this survives in stiffer and softer traps, where there is no closed form.'),
+    ('boltzmann-generator', 'Boltzmann generator', 'Boltzmann generator',
+     'Project 2 · Generative models',
+     'Crossing a free-energy barrier with a normalizing flow',
+     'A particle in a double well stays in one well for thousands of relaxation times. A normalizing flow '
+     'samples both wells at once, and its exact density turns every sample into an unbiased reweighting estimate '
+     'of the free-energy difference, provided the weights are honest.'),
+    ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
+     'Project 3 · Unsupervised learning',
+     'Finding a quantum phase transition in snapshots, without being told the order parameter',
+     'PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself and '
+     'locates the critical field by finite-size scaling. Every PCA number has an exact value computed from the '
+     'wavefunction.'),
+    ('workflow', 'How I worked', 'How I worked with agents',
+     'Method',
+     'How I worked with coding agents',
+     'Plan in a markdown file, write the prediction before running, and do not trust a number until it has been '
+     'compared with an exact one.'),
+]
+
+TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · Wang Zijun</title>
+<link rel="stylesheet" href="style.css">
+<script>
+window.MathJax = {{ tex: {{ inlineMath: [['$', '$'], ['\\\\(', '\\\\)']] }}, svg: {{ fontCache: 'global' }} }};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="index.html">Wang Zijun · Portfolio</a>
+  <nav>{nav}</nav>
+</div></header>
+<section class="hero"><div class="inner">
+  <p class="kicker">{kicker}</p>
+  <h1>{hero}</h1>
+  <p class="lede">{lede}</p>
+  {meta}
+</div></section>
+<main>
+{body}
+{pager}
+</main>
+<footer><div class="inner">
+  Wang Zijun · COMP2026 Computational Physics, Fall 2026 ·
+  code and notebooks on <a href="{repo}">GitHub</a>
+</div></footer>
+</body>
+</html>
+"""
+
+
+def build():
+    DOCS.mkdir(exist_ok=True)
+    (DOCS / '.nojekyll').touch()
+    shutil.copy(HERE / 'style.css', DOCS / 'style.css')
+    if (HERE / 'fig').exists():
+        shutil.copytree(HERE / 'fig', DOCS / 'fig', dirs_exist_ok=True)
+    if (HERE / 'files').exists():
+        shutil.copytree(HERE / 'files', DOCS / 'files', dirs_exist_ok=True)
+    projects = [p for p in PAGES if p[0] not in ('index', 'workflow')]
+    for i, (slug, label, title, kicker, hero, lede) in enumerate(PAGES):
+        nav = ''.join(f'<a href="{s}.html"{" class=active" if s == slug else ""}>{l}</a>' for s, l, *_ in PAGES)
+        body = (HERE / 'content' / f'{slug}.html').read_text()
+        meta = ''
+        pager = ''
+        if slug not in ('index', 'workflow'):
+            j = [p[0] for p in projects].index(slug)
+            prev = projects[j - 1] if j > 0 else None
+            nxt = projects[j + 1] if j + 1 < len(projects) else ('workflow', 'How I worked')
+            pager = ('<div class="pager">'
+                     + (f'<a href="{prev[0]}.html">← {prev[1]}</a>' if prev else '<a href="index.html">← Home</a>')
+                     + f'<a href="{nxt[0]}.html">{nxt[1]} →</a></div>')
+        page = TEMPLATE.format(title=title, nav=nav, kicker=kicker, hero=hero, lede=lede, meta=meta,
+                               body=body, pager=pager, repo=REPO)
+        (DOCS / f'{slug}.html').write_text(page)
+    print('built', ', '.join(p[0] for p in PAGES), '->', DOCS)
+
+
+if __name__ == '__main__':
+    build()

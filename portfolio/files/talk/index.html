@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can reinforcement learning find the cheapest way to move an optical trap?</title>
+<style>
+:root {
+  --ink: #1f2328; --muted: #5d6472; --faint: #9aa0a8; --paper: #fbfaf7; --rule: #e4e0d7; --card: #f3f1ec;
+  --blue: #2a78d6; --orange: #eb6834; --gray: #8a8a85; --bead: #b7791f; --water: #e8f0f6; --navy: #104281;
+  --serif: "Charter", "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #16181b; overflow: hidden; }
+body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+/* ---- stage: a fixed 1600 x 900 canvas scaled to the window ---- */
+#view { position: fixed; inset: 0; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; background: var(--paper);
+  transform: translate(-50%, -50%) scale(var(--k, 1)); overflow: hidden; }
+.slide { position: absolute; inset: 0; padding: 64px 96px 84px; opacity: 0; visibility: hidden;
+  transition: opacity .28s ease, visibility 0s linear .28s; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity .28s ease; }
+.slide > h2 { font: 600 52px/1.1 var(--serif); letter-spacing: -.01em; margin: 0 0 26px; }
+.foot { position: absolute; left: 96px; right: 96px; bottom: 30px; display: flex; justify-content: space-between;
+  font-size: 17px; color: var(--faint); letter-spacing: .02em; pointer-events: none; }
+#bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--blue); transition: width .3s ease; }
+
+/* ---- builds: anything with data-step appears at that click ---- */
+[data-step] { opacity: 0; transition: opacity .35s ease; }
+[data-step].on { opacity: 1; }
+
+/* ---- text ---- */
+.cols { display: grid; gap: 56px; align-items: center; height: 660px; }
+.cols > * { min-width: 0; }
+.big { font: 400 38px/1.3 var(--serif); margin: 0 0 22px; }
+.big b { font-weight: 700; }
+.lede { font-size: 27px; line-height: 1.42; margin: 0 0 18px; }
+.muted { color: var(--muted); }
+.small { font-size: 21px; line-height: 1.4; }
+.card { background: var(--card); border-radius: 14px; padding: 22px 26px; margin: 0 0 18px; }
+.card h3 { font: 600 24px/1.25 var(--sans); margin: 0 0 8px; }
+.card p { font-size: 22px; line-height: 1.42; margin: 0; color: #343a42; }
+.math, .m { font-family: var(--serif); font-style: italic; }
+.eq { font: italic 34px/1.2 var(--serif); margin: 6px 0 10px; color: var(--ink); white-space: nowrap; }
+.eq .up { font-style: normal; }
+.eq.sm { font-size: 28px; }
+.chip { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 10px; vertical-align: 1px; }
+
+/* ---- svg ---- */
+svg { display: block; overflow: visible; }
+svg text { font-family: var(--sans); }
+.tick { font-size: 21px; fill: var(--muted); }
+.axl { font-size: 23px; fill: var(--muted); }
+.grid { stroke: #e9e6df; stroke-width: 1; }
+.axis { stroke: #b9b5ac; stroke-width: 1.5; }
+.lab { font-size: 23px; fill: var(--ink); }
+.labm { font: italic 26px var(--serif); fill: var(--ink); }
+.note { font-size: 21px; fill: var(--muted); }
+
+/* ---- title + closing ---- */
+.title { display: flex; flex-direction: column; justify-content: center; padding: 0 96px 40px; }
+.title .kicker { font-size: 21px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 30px; }
+.title h1 { font: 600 70px/1.1 var(--serif); letter-spacing: -.015em; margin: 0 0 40px; max-width: 1120px; }
+.title .who { font-size: 27px; color: #3c424b; }
+.motif { position: absolute; right: 70px; bottom: 90px; opacity: .9; }
+
+/* ---- results ---- */
+.stats { display: grid; gap: 14px; }
+.stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.stat span { font-size: 23px; color: #343a42; }
+.stat b { font: 600 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.headline { font: 600 54px/1 var(--serif); margin: 26px 0 6px; color: var(--blue); }
+
+/* ---- notes overlay and presenter view ---- */
+#notes { position: fixed; left: 0; right: 0; bottom: 0; max-height: 42vh; overflow: auto; background: rgba(20, 22, 25, .94);
+  color: #e9e7e2; padding: 18px 28px 22px; font-size: 18px; line-height: 1.5; display: none; z-index: 5; }
+#notes.show { display: block; }
+.nhead { display: flex; gap: 22px; align-items: baseline; color: #a7adb6; font-size: 15px; margin-bottom: 8px; }
+.nhead b { color: #fff; font-size: 17px; }
+.timer { font-variant-numeric: tabular-nums; }
+.timer.late { color: #ff9d7a; }
+.ntext p { margin: 0 0 10px; }
+.ntext .zh { color: #b9c3cf; border-left: 3px solid #4b5563; padding-left: 12px; }
+.ntext strong { color: #fff; }
+aside.src { display: none; }
+
+body.presenter { overflow: auto; background: #1b1d21; }
+body.presenter #view { position: fixed; left: 0; top: 0; width: 58vw; height: 33vw; }
+body.presenter #notes { display: block; left: 58vw; top: 0; bottom: 0; max-height: none; font-size: 21px; padding: 24px 30px; }
+body.presenter #help { display: none; }
+#help { position: fixed; right: 14px; bottom: 12px; color: #8b9099; font: 13px var(--sans); opacity: 0; transition: opacity .3s; z-index: 4; }
+#view:hover ~ #help { opacity: .85; }
+#pnext { display: none; }
+body.presenter #pnext { display: block; position: fixed; left: 2vw; top: 35vw; width: 54vw; color: #c9ccd2; font-size: 19px; line-height: 1.6; }
+#pnext b { color: #fff; }
+#blank { position: fixed; inset: 0; background: #000; display: none; z-index: 9; }
+#blank.show { display: block; }
+
+@media print {
+  @page { size: 1600px 900px; margin: 0; }
+  html, body { background: #fff; overflow: visible; height: auto; }
+  #view, #stage { position: static; transform: none; width: 1600px; height: auto; }
+  #stage { overflow: visible; }
+  .slide { position: relative; width: 1600px; height: 900px; opacity: 1; visibility: visible; break-after: page; }
+  [data-step] { opacity: 1; }
+  section.slide:last-of-type { break-after: auto; }
+  #notes, #help, #bar, #pnext, .foot { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="view"><div id="stage">
+
+<!-- 0 · title -->
+<section class="slide title" data-title="Title">
+  <div class="kicker">Computational Physics · Final presentation</div>
+  <h1>Can reinforcement learning find the cheapest way to move an optical trap?</h1>
+  <div class="who">Zijun Wang · December 8, 2026</div>
+  <svg class="motif" id="fig-motif" width="430" height="300" viewBox="0 0 430 300" aria-hidden="true"></svg>
+  <aside class="src"></aside>
+</section>
+
+<!-- 1 · the physical problem -->
+<section class="slide" data-title="The physical problem" data-target="70">
+  <h2>The physical problem</h2>
+  <div class="cols" style="grid-template-columns: 860px 1fr;">
+    <svg id="fig-problem" width="860" height="560" viewBox="0 0 860 560" role="img"
+         aria-label="A bead in water held by a harmonic trap at A; the trap is to be moved to B"></svg>
+    <div>
+      <p class="big">Move the trap from <b>A</b> to <b>B</b> in a fixed time.</p>
+      <p class="big">How should we move it to do the least work <em>on average</em>?</p>
+      <p class="lede muted">The same move costs a different amount of work on every run: the water keeps kicking the bead.</p>
+      <p class="big" data-step="1" style="color: var(--gray); margin-top: 34px;">The natural guess: constant speed.</p>
+      <div class="card" data-step="2" style="margin-top: 30px;">
+        <h3>A harmonic trap is a clean test</h3>
+        <p>Its optimal protocol is known exactly. Can an RL agent find it just by trying moves and measuring the work?</p>
+      </div>
+    </div>
+  </div>
+  <aside class="src">
+    <p class="zh">图示：画出水中的微球和光阱，分别标出微球位置 x、阱中心 λ。说完 “constant speed” 停一拍即可。</p>
+    <p>Imagine holding a tiny bead in water with an optical trap. We want to move the center of the trap from A to B in a fixed amount of time. We control the position of the trap. The bead feels a pull toward its center, but it also gets random kicks from the water. Even if we move the trap exactly the same way twice, the work can differ from one run to the next.</p>
+    <p>So how should we move the trap to do the least work <strong>on average</strong>? Moving it at constant speed seems like a natural choice. <em>[click]</em></p>
+    <p>For a harmonic trap, we can work out the optimal protocol exactly. For a more complicated trap, we may not have that exact solution. That makes the harmonic trap a good place to test an idea. <em>[click]</em> Can a reinforcement-learning agent learn the protocol just by trying different moves and observing how much work they cost?</p>
+  </aside>
+</section>
+
+<!-- 2 · why the optimal protocol jumps -->
+<section class="slide" data-title="Why the optimal protocol jumps" data-target="140">
+  <h2>Why the optimal protocol jumps</h2>
+  <div class="cols" style="grid-template-columns: 900px 1fr; gap: 48px;">
+    <svg id="fig-ss" width="900" height="640" viewBox="0 0 900 640" role="img"
+         aria-label="Exact optimal protocol: the trap jumps to 1.25, ramps to 3.75 and jumps to 5; the bead's mean moves at constant speed to 2.5"></svg>
+    <div>
+      <div class="card" data-step="1">
+        <h3>Drag power grows as speed²</h3>
+        <p>So the bead's average should cover its distance at a steady speed.</p>
+      </div>
+      <div class="card" data-step="2">
+        <h3>The pull comes from the trap's lead</h3>
+        <div class="eq">ṁ = λ − m</div>
+        <p>A jump at the start opens the lead at once. A constant lead keeps the speed steady, so the two lines run parallel.</p>
+      </div>
+      <div class="card" data-step="3">
+        <h3>At the deadline: drag against leftover energy</h3>
+        <div class="eq sm">⟨W⟩ = ∫ ṁ² d<i>t</i> + ½ (Δλ − m<sub class="up">f</sub>)²</div>
+        <p>The best balance leaves the bead halfway, at 2.5. Only the trap jumps to 5.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="src">
+    <p class="zh">图示：横轴为时间，纵轴为位置。画出连续最优协议 λ(t) 和微球平均位置 m(t)。先指起点处两条线的间距，再沿平行斜线移动，最后指阱中心的末端跳跃。图旁可放无量纲关系 ṁ = λ − m。</p>
+    <p>Here’s the exact solution. The trap jumps forward, moves steadily, and then jumps forward again. To see why, let’s follow the bead first. This line shows its <strong>average</strong> position over many runs. The other line shows the center of the trap.</p>
+    <p><em>[click]</em> Suppose the bead’s average position has to cover a given distance in a fixed time. The power spent overcoming viscous drag grows with the square of the speed. If the bead starts slowly and then has to rush, that fast part is expensive. The cheapest way to cover the distance is at a steady speed.</p>
+    <p><em>[click]</em> Now look at the start. The bead is initially in equilibrium, so the average force is zero. Shifting the trap ahead immediately creates a gap and gives the bead the pull it needs. That’s the first jump. As long as the trap keeps the same lead, the average force stays constant. That’s why these two lines are parallel.</p>
+    <p><em>[click]</em> At the end, only the trap has to reach the target by the deadline. Pulling the bead farther would cost more work against drag. Leaving it farther behind would store more energy in the final trap. For these parameters, the best balance leaves the bead halfway to the target. The trap keeps its constant lead until the deadline, then makes the last jump. That jump costs work. Afterward, the bead keeps relaxing while the trap stays still.</p>
+  </aside>
+</section>
+
+<!-- 3 · how the agent learns -->
+<section class="slide" data-title="How the agent learns" data-target="140">
+  <h2>How the agent learns</h2>
+  <div class="cols" style="grid-template-columns: 900px 1fr; gap: 48px;">
+    <svg id="fig-learn" width="900" height="640" viewBox="0 0 900 640" role="img"
+         aria-label="The starting constant-speed staircase of 20 trap positions, with the first step nudged up and down"></svg>
+    <div>
+      <div class="card">
+        <h3>What the agent learns</h3>
+        <p>20 numbers: one trap position for each time interval. It starts from the constant-speed ramp.</p>
+      </div>
+      <div class="card" data-step="1">
+        <h3>What it sees</h3>
+        <p>On each simulated run it nudges every position at random and records the work of every step, the forced final move included.</p>
+      </div>
+      <div class="card" data-step="3">
+        <h3>How it updates</h3>
+        <p>Over many runs: if a bigger step tends to lower the total work from that step onward, move that position forward. The same rule for all 20 positions is <b>REINFORCE</b>, a policy-gradient method.</p>
+      </div>
+      <p class="small muted" data-step="3" style="margin: 6px 4px 0;">It never sees the exact solution during training.</p>
+    </div>
+  </div>
+  <aside class="src">
+    <p class="zh">图示：用灰色台阶画初始协议，在第一个位置加上下箭头。讲到 “from this step onward” 时，从这一步指到最后一跳，表示这笔累计功涵盖后续动作。</p>
+    <p>Now we have an exact prediction. Can an agent discover those two jumps from noisy work measurements alone?</p>
+    <p>We split the motion into twenty time intervals. The agent learns twenty numbers, one trap position for each interval. It starts with a constant-speed ramp. <em>[click]</em> On each simulated run, it tries small random changes to those positions and records the work at every step. The final move to the target is required, and its work counts too.</p>
+    <p><em>[click]</em> Let’s focus on the first move. Suppose the agent moves the trap a little farther forward than planned. On average, that first move costs <strong>more</strong> work. But it also gets the bead moving earlier, which can save work later. So the question is this. When the agent moves a little farther on this step, what happens to the <strong>total work from this step onward</strong>?</p>
+    <p><em>[click]</em> A single run can be misleading because the bead is subject to thermal noise. Over many runs, if a larger first move tends to reduce the total work, the agent shifts its planned first position forward. It uses the same principle to adjust each of the twenty positions. This is the idea behind the policy-gradient method we used, called REINFORCE.</p>
+    <p>The agent never sees the exact solution during training. Now we can use that solution to check what it learned.</p>
+  </aside>
+</section>
+
+<!-- 4 · what the agent learned -->
+<section class="slide" data-title="What the agent learned" data-target="110">
+  <h2>What the agent learned</h2>
+  <div class="cols" style="grid-template-columns: 960px 1fr; gap: 56px;">
+    <svg id="fig-result" width="960" height="640" viewBox="0 0 960 640" role="img"
+         aria-label="Trap center versus time: constant-speed start in gray, exact 20-step optimum dashed, learned protocol in blue"></svg>
+    <div>
+      <div class="stats">
+        <div class="stat"><span><i class="chip" style="background: var(--gray)"></i>constant speed (start)</span><b>7.10</b></div>
+        <div class="stat"><span><i class="chip" style="background: var(--blue)"></i>learned by REINFORCE</span><b>6.26</b></div>
+        <div class="stat"><span><i class="chip" style="background: var(--ink)"></i>exact optimum, 20 steps</span><b>6.25</b></div>
+      </div>
+      <p class="small muted" style="margin-top: 10px;">Mean work ⟨W⟩ in units of k<sub>B</sub>T</p>
+      <div data-step="3">
+        <div class="headline">12% less work</div>
+        <p class="lede">than the constant-speed ramp, learned from noisy work measurements alone.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="src">
+    <p class="zh">图示：这一页三条线都表示阱中心。灰色为初始协议，黑色虚线为同样 20 段限制下的精确解，蓝色为训练后的开环协议。两端各多画一小段水平线，使竖直跳跃清晰可见。指着蓝线最后一个自由选择的台阶稍作停顿。</p>
+    <p>Here’s what the agent learned. All three curves show the position of the trap center. Gray is the constant-speed protocol we started with. The dashed line is the exact optimum for the same twenty time intervals. Blue is the protocol learned by the agent.</p>
+    <p><em>[click]</em> Look at the first move. The agent learned to jump ahead, just as the exact solution predicts. Through the middle, it takes a series of nearly equal steps.</p>
+    <p><em>[click]</em> The last jump is especially interesting. Every protocol has to end here, at five. What the agent gets to choose is <strong>where to put the trap just before the deadline</strong>. The gray curve is already very close to five. The blue curve stays back here, close to the exact solution, leaving a much larger final jump.</p>
+    <p><em>[click]</em> So the agent recovered both jumps from noisy work measurements. For these parameters, its protocol takes about twelve percent less work on average than the constant-speed ramp.</p>
+  </aside>
+</section>
+
+<!-- 5 · what changes with feedback -->
+<section class="slide" data-title="What changes with feedback?" data-target="80">
+  <h2>What changes with feedback?</h2>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 6px;">
+    <div>
+      <p class="lede" style="margin: 0;"><b>Bead at the old center</b></p>
+      <p class="lede" style="margin: 0 0 8px; color: var(--ink);">Energy goes up: we pay work.</p>
+      <svg id="fig-fbA" width="684" height="390" viewBox="0 0 684 390" role="img"
+           aria-label="The trap shifts right; the bead at the old center ends up on the slope, so its energy rises"></svg>
+    </div>
+    <div data-step="1">
+      <p class="lede" style="margin: 0;"><b>Bead already kicked to the right</b></p>
+      <p class="lede" style="margin: 0 0 8px; color: var(--orange);">Energy goes down: we get work back.</p>
+      <svg id="fig-fbB" width="684" height="390" viewBox="0 0 684 390" role="img"
+           aria-label="The same shift; a bead already displaced right ends up nearer the new center, so its energy falls"></svg>
+    </div>
+  </div>
+  <div data-step="2" style="display: grid; grid-template-columns: 1fr auto auto; gap: 44px; align-items: center;
+       margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--rule);">
+    <p class="lede" style="margin: 0;">With feedback, the agent measures the bead before each move and picks the trap position for that run.</p>
+    <div style="text-align: right;"><div class="small muted">best fixed schedule</div><div style="font: 600 46px/1.1 var(--serif);">6.25</div></div>
+    <div style="text-align: right;"><div class="small" style="color: var(--orange);">with feedback</div><div style="font: 600 46px/1.1 var(--serif); color: var(--orange);">5.47</div></div>
+  </div>
+  <aside class="src">
+    <p class="zh">图示：用两幅小图表示同一个向右的移阱动作。第一幅中微球原本在阱底，移动后在斜坡上；第二幅中微球已经向右偏移，移动后更接近阱底。两幅图里微球在跳跃瞬间都保持原位。</p>
+    <p>So far, the agent has used the same schedule on every run. What changes if it can see where the bead actually is?</p>
+    <p>Imagine shifting the trap a small distance to the right. If the bead is sitting at the old center, that move puts it higher up the side of the trap. We have to supply energy. <em>[click]</em> Now imagine the water has already kicked the bead to the right. The very same move can bring the trap center closer to the bead and lower its potential energy. This time, we can get work back.</p>
+    <p><em>[click]</em> With feedback, the agent measures the bead before each move and can adjust the trap position for that particular run. In this simulation, that brings the average work below the best fixed schedule.</p>
+    <p>That’s what I found interesting about this problem. Starting from a simple ramp, the agent learned how far to move the trap at each step. With feedback, the same step can call for a different move, depending on where the bead happens to be. Thank you.</p>
+    <p class="zh">数字备查：精确反馈最优 5.470（Bellman），最佳固定协议 6.253，低 12.5%；反馈版 REINFORCE 拿到这段差距的 98.7%（4 个种子都在 98.7%–98.8%）。</p>
+  </aside>
+</section>
+
+<!-- 6 · thanks -->
+<section class="slide title" data-title="Thank you">
+  <h1 style="margin-bottom: 18px;">Thank you</h1>
+  <div class="who muted">Questions?</div>
+  <svg class="motif" id="fig-motif2" width="430" height="300" viewBox="0 0 430 300" aria-hidden="true"></svg>
+  <aside class="src">
+    <p class="zh">可能被问：既然能精确算出来，为什么还要做 RL？</p>
+    <p>Real traps, and real experiments, usually have no exact solution, so we need a method that learns from the measured work alone. But then nothing can check its answer. So I tested RL here first, where the answer is known: blind, it recovered 99.5% of the saving, and with feedback, 98.7% of the gain.</p>
+    <p class="zh">思路：真实势阱或真实实验一般解不出来，每次试完只剩一个测到的功，RL 正好只靠这个数学习。可没有标准答案的时候，它学得对不对没人能判，所以先拿能精确求解的问题考它。</p>
+  </aside>
+</section>
+
+<div class="foot"><span>Optimal trap dragging · Zijun Wang</span><span id="num"></span></div>
+<div id="bar"></div>
+</div></div>
+
+<div id="pnext"></div>
+<div id="notes"><div class="nhead"><b id="ntitle"></b><span id="nstep"></span><span class="timer" id="ntimer"></span><span>T resets the timer</span></div><div class="ntext" id="ntext"></div></div>
+<div id="help">← → or click · F full screen · N notes · P presenter view · B black screen</div>
+<div id="blank"></div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ data
+   Computed with agentic/12_Reinforcement_Learning/trap.py and agents.py:
+   N = 20, t_f = 2, Δλ = 5 (k = γ = k_B T = 1).
+   U_LIN  constant-speed ramp, sampled at interval midpoints           <W> = 7.0973
+   U_STAR exact open-loop optimum (linear solve)                       <W> = 6.2526
+   U_RL   REINFORCE open loop, seed 0, Polyak average of 2nd half      <W> = 6.2553
+   Exact feedback optimum (Bellman) <W> = 5.4697.                                       */
+const N = 20, TF = 2, DL = 5;
+const U_LIN = Array.from({ length: N }, (_, k) => DL * (k + 0.5) / N);
+const U_STAR = [1.313, 1.4379, 1.5629, 1.6878, 1.8128, 1.9377, 2.0627, 2.1876, 2.3126, 2.4375,
+                2.5625, 2.6874, 2.8124, 2.9373, 3.0623, 3.1872, 3.3122, 3.4371, 3.5621, 3.687];
+const U_RL = [1.4077, 1.4185, 1.579, 1.7229, 1.8181, 1.984, 2.1046, 2.2303, 2.3458, 2.4558,
+              2.6411, 2.7397, 2.8821, 2.9723, 3.1219, 3.2312, 3.3034, 3.4302, 3.5672, 3.7412];
+
+const C = { ink: "#1f2328", muted: "#5d6472", blue: "#2a78d6", orange: "#eb6834", gray: "#8a8a85",
+            bead: "#b7791f", water: "#e8f0f6", grid: "#e9e6df" };
+
+/* ------------------------------------------------------------------ svg helpers */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs = {}) {
+  const t = el("text", Object.assign({ x, y }, attrs), parent);
+  t.innerHTML = s;
+  return t;
+}
+function group(parent, step) {
+  const g = el("g", {}, parent);
+  if (step != null) g.setAttribute("data-step", step);
+  return g;
+}
+function defs(svg) {
+  const d = el("defs", {}, svg);
+  for (const [id, col] of [["ah-ink", C.ink], ["ah-muted", C.muted], ["ah-blue", C.blue], ["ah-orange", C.orange],
+                           ["ah-bead", C.bead], ["ah-gray", C.gray]]) {
+    const m = el("marker", { id: id + svg.id, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 7, markerHeight: 7,
+                             orient: "auto-start-reverse" }, d);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: col }, m);
+  }
+  return id => `url(#${id}${svg.id})`;
+}
+function arrow(parent, x1, y1, x2, y2, col, mk, attrs = {}) {
+  return el("line", Object.assign({ x1, y1, x2, y2, stroke: col, "stroke-width": 2.2, "marker-end": mk }, attrs), parent);
+}
+/* axes: returns scales sx, sy */
+function axes(svg, o) {
+  const { w, h, m } = o;
+  const sx = v => m.l + (v - o.x[0]) / (o.x[1] - o.x[0]) * (w - m.l - m.r);
+  const sy = v => h - m.b - (v - o.y[0]) / (o.y[1] - o.y[0]) * (h - m.t - m.b);
+  const g = el("g", {}, svg);
+  for (const v of o.yt) {
+    el("line", { x1: m.l, x2: w - m.r, y1: sy(v), y2: sy(v), class: "grid" }, g);
+    txt(g, m.l - 14, sy(v) + 7, String(v), { class: "tick", "text-anchor": "end" });
+  }
+  el("line", { x1: m.l, x2: w - m.r, y1: h - m.b, y2: h - m.b, class: "axis" }, g);
+  for (const v of o.xt) {
+    el("line", { x1: sx(v), x2: sx(v), y1: h - m.b, y2: h - m.b + 8, class: "axis" }, g);
+    txt(g, sx(v), h - m.b + 34, String(v), { class: "tick", "text-anchor": "middle" });
+  }
+  txt(g, (m.l + w - m.r) / 2, h - 12, o.xl, { class: "axl", "text-anchor": "middle" });
+  txt(g, 22, (m.t + h - m.b) / 2, o.yl, { class: "axl", "text-anchor": "middle",
+      transform: `rotate(-90 22 ${(m.t + h - m.b) / 2})` });
+  return { sx, sy, g };
+}
+/* a protocol as held values: lam = 0 before t = 0, u[k] on interval k, lam = DL after t_f */
+function stairsPath(u, sx, sy, t0 = -0.3, t1 = TF + 0.3) {
+  const dt = TF / u.length;
+  let d = `M${sx(t0)},${sy(0)} H${sx(0)}`;
+  u.forEach((v, k) => { d += ` V${sy(v)} H${sx((k + 1) * dt)}`; });
+  return d + ` V${sy(DL)} H${sx(t1)}`;
+}
+/* a smooth random-looking but fixed sequence for the "tries" */
+function noise(seed) {
+  let s = seed;
+  return () => { s = (s * 16807) % 2147483647; return (s / 2147483647) * 2 - 1; };
+}
+
+/* ------------------------------------------------------------------ title motif: jump, ramp, jump */
+function motif(id) {
+  const svg = document.getElementById(id);
+  const sx = t => 20 + t * 150, sy = v => 270 - v * 48;
+  const c = DL / (TF + 2);
+  el("path", { d: `M${sx(-0.1)},${sy(0)} H${sx(0)} V${sy(c)} L${sx(TF)},${sy(c * (TF + 1))} V${sy(DL)} H${sx(TF + 0.6)}`,
+               fill: "none", stroke: C.ink, "stroke-width": 3, "stroke-linejoin": "round" }, svg);
+  let d = `M${sx(-0.1)},${sy(0)} H${sx(0)}`;
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60 * (TF + 0.6);
+    const m = t <= TF ? c * t : DL - (DL - c * TF) * Math.exp(-(t - TF));
+    d += ` L${sx(t)},${sy(m)}`;
+  }
+  el("path", { d, fill: "none", stroke: C.bead, "stroke-width": 3 }, svg);
+}
+motif("fig-motif"); motif("fig-motif2");
+
+/* ------------------------------------------------------------------ slide 1: the setup */
+(function () {
+  const svg = document.getElementById("fig-problem"), mk = defs(svg);
+  el("rect", { x: 0, y: 0, width: 860, height: 560, rx: 26, fill: C.water }, svg);
+  for (const y of [70, 175, 280]) {   // faint ripples
+    el("path", { d: `M40,${y} q40,-10 80,0 t80,0 t80,0`, fill: "none", stroke: "#d3e1ec", "stroke-width": 2 }, svg);
+    el("path", { d: `M560,${y + 40} q40,-10 80,0 t80,0 t80,0`, fill: "none", stroke: "#d3e1ec", "stroke-width": 2 }, svg);
+  }
+  txt(svg, 34, 528, "water", { class: "note", style: "fill:#8aa3b6" });
+  const AX = 470, VY = 410, XA = 240, XB = 640, W = 165, H = 250;
+  const bowl = X => {
+    let d = "";
+    for (let i = 0; i <= 40; i++) { const x = X - W + 2 * W * i / 40, y = VY - H * ((x - X) / W) ** 2; d += (i ? " L" : "M") + `${x},${y}`; }
+    return d;
+  };
+  el("path", { d: bowl(XB), fill: "none", stroke: C.gray, "stroke-width": 2.5, "stroke-dasharray": "8 7" }, svg);
+  el("path", { d: bowl(XA), fill: "none", stroke: C.ink, "stroke-width": 3.5 }, svg);
+  txt(svg, XA - W - 6, VY - H - 14, "trap potential  <tspan class='labm' style='font-size:23px'>U</tspan> = ½(<tspan class='labm' style='font-size:23px'>x</tspan> − <tspan class='labm' style='font-size:23px'>λ</tspan>)²", { class: "lab" });
+  // position axis
+  el("line", { x1: 50, x2: 810, y1: AX, y2: AX, stroke: "#9fb3c3", "stroke-width": 2 }, svg);
+  // bead, a little off center
+  // bead resting on the curve: offset the contact point along the inward normal
+  const xc = XA + 68, yc = VY - H * ((xc - XA) / W) ** 2, sl = -2 * H * (xc - XA) / W ** 2, L = Math.hypot(1, sl);
+  const xb = xc + 25 * sl / L, yb = yc - 25 / L;
+  el("line", { x1: XA, x2: XA, y1: VY, y2: AX, stroke: C.ink, "stroke-width": 1.8, "stroke-dasharray": "5 5" }, svg);
+  el("line", { x1: xb, x2: xb, y1: yb + 25, y2: AX, stroke: C.bead, "stroke-width": 1.8, "stroke-dasharray": "5 5" }, svg);
+  txt(svg, XA - 4, AX + 38, "λ", { class: "labm", "text-anchor": "middle" });
+  txt(svg, xb + 4, AX + 38, "x", { class: "labm", "text-anchor": "middle", style: `fill:${C.bead}` });
+  txt(svg, XA - 30, AX + 38, "trap center", { class: "note", "text-anchor": "end" });
+  txt(svg, xb + 30, AX + 38, "bead", { class: "note", style: `fill:${C.bead}` });
+  // thermal kicks
+  for (const [dx, dy] of [[-62, -26], [58, -40], [8, -70]]) {
+    arrow(svg, xb + dx, yb + dy, xb + dx * 0.5, yb + dy * 0.5, C.muted, mk("ah-muted"), { "stroke-width": 1.8 });
+  }
+  txt(svg, XA + W - 2, yb - 44, "random kicks", { class: "note" });
+  el("circle", { cx: xb, cy: yb, r: 25, fill: C.bead }, svg);
+  el("circle", { cx: xb - 8, cy: yb - 9, r: 7, fill: "#fff", opacity: .45 }, svg);
+  // the move
+  arrow(svg, XA, 70, XB - 8, 70, C.ink, mk("ah-ink"), { "stroke-width": 3 });
+  txt(svg, XA, 54, "A", { class: "lab", "text-anchor": "middle", style: "font-weight:700;font-size:28px" });
+  txt(svg, XB, 54, "B", { class: "lab", "text-anchor": "middle", style: "font-weight:700;font-size:28px" });
+  txt(svg, (XA + XB) / 2, 104, "move the trap center in a fixed time", { class: "note", "text-anchor": "middle" });
+})();
+
+/* ------------------------------------------------------------------ slide 2: the exact continuum optimum */
+(function () {
+  const svg = document.getElementById("fig-ss"), mk = defs(svg);
+  const { sx, sy } = axes(svg, { w: 900, h: 640, m: { l: 78, r: 30, t: 30, b: 82 }, x: [-0.3, 3.4], y: [0, 5.5],
+                                  xt: [0, 1, 2, 3], yt: [0, 1, 2, 3, 4, 5], xl: "time  <tspan class='labm'>t</tspan>",
+                                  yl: "position" });
+  const c = DL / (TF + 2), mf = c * TF;
+  el("line", { x1: sx(TF), x2: sx(TF), y1: sy(0), y2: sy(5.5), stroke: "#c9c5bc", "stroke-width": 1.5, "stroke-dasharray": "6 6" }, svg);
+  txt(svg, sx(TF) + 10, sy(5.3), "deadline <tspan class='labm' style='font-size:23px'>t</tspan><tspan style='font-size:16px' dy='5'>f</tspan>", { class: "note" });
+  // bead mean
+  let d = `M${sx(-0.3)},${sy(0)} H${sx(0)}`;
+  for (let i = 0; i <= 80; i++) {
+    const t = i / 80 * 3.4;
+    const m = t <= TF ? c * t : DL - (DL - mf) * Math.exp(-(t - TF));
+    d += ` L${sx(t)},${sy(m)}`;
+  }
+  el("path", { d, fill: "none", stroke: C.bead, "stroke-width": 4 }, svg);
+  // trap centre
+  el("path", { d: `M${sx(-0.3)},${sy(0)} H${sx(0)} V${sy(c)} L${sx(TF)},${sy(c * (TF + 1))} V${sy(DL)} H${sx(3.4)}`,
+               fill: "none", stroke: C.ink, "stroke-width": 4, "stroke-linejoin": "round" }, svg);
+  txt(svg, sx(0.55), sy(2.55), "trap center <tspan class='labm'>λ</tspan>(<tspan class='labm'>t</tspan>)", { class: "lab", "text-anchor": "end" });
+  txt(svg, sx(1.25), sy(0.5), "bead, average <tspan class='labm' style='fill:" + C.bead + "'>m</tspan>(<tspan class='labm' style='fill:" + C.bead + "'>t</tspan>)", { class: "lab", style: `fill:${C.bead}` });
+
+  // step 1: steady speed
+  const g1 = group(svg, 1);
+  txt(g1, sx(1.35), sy(1.25), "steady speed", { class: "note", style: `fill:${C.bead}`, transform: `rotate(-27.5 ${sx(1.35)} ${sy(1.25)})` });
+
+  // step 2: the lead at the start, and the same lead along the ramp
+  const g2 = group(svg, 2);
+  for (const t of [0.04, 1.0]) {
+    const x = sx(t), y0 = sy(c * t), y1 = sy(c * (1 + t));
+    arrow(g2, x, y0 - 4, x, y1 + 6, C.ink, mk("ah-ink"), { "stroke-width": 2 });
+    arrow(g2, x, y1 + 6, x, y0 - 4, C.ink, mk("ah-ink"), { "stroke-width": 2 });
+  }
+  txt(g2, sx(0.12), sy(1.08), "first jump", { class: "note" });
+  txt(g2, sx(0.12), sy(0.86), "opens a lead", { class: "note" });
+  txt(g2, sx(1.0) - 12, sy(1.6), "same lead", { class: "note", "text-anchor": "end" });
+
+  // step 3: the end
+  const g3 = group(svg, 3);
+  el("circle", { cx: sx(TF), cy: sy(mf), r: 8, fill: C.bead }, g3);
+  txt(g3, sx(TF) + 16, sy(mf) + 8, "halfway, 2.5", { class: "lab", style: `fill:${C.bead};font-weight:600` });
+  arrow(g3, sx(TF) + 24, sy(c * (TF + 1)) - 2, sx(TF) + 24, sy(DL) + 8, C.ink, mk("ah-ink"));
+  txt(g3, sx(TF) + 36, sy(4.32), "last jump", { class: "lab" });
+  txt(g3, sx(2.62), sy(3.05), "relaxes", { class: "note", style: `fill:${C.bead}` });
+})();
+
+/* ------------------------------------------------------------------ slide 3: the starting staircase */
+(function () {
+  const svg = document.getElementById("fig-learn"), mk = defs(svg);
+  const { sx, sy } = axes(svg, { w: 900, h: 640, m: { l: 78, r: 30, t: 70, b: 82 }, x: [-0.3, 2.65], y: [0, 5.6],
+                                  xt: [0, 0.5, 1, 1.5, 2], yt: [0, 1, 2, 3, 4, 5], xl: "time  <tspan class='labm'>t</tspan>",
+                                  yl: "trap center  <tspan class='labm'>λ</tspan>" });
+  // step 1: noisy tries around the plan
+  const g1 = group(svg, 1);
+  for (const seed of [11, 29, 47]) {
+    const r = noise(seed);
+    const u = U_LIN.map(v => v + 0.3 * (r() + r() + r()) / 1.7);
+    el("path", { d: stairsPath(u, sx, sy), fill: "none", stroke: C.gray, "stroke-width": 1.6, opacity: .45 }, g1);
+  }
+  el("path", { d: stairsPath(U_LIN, sx, sy), fill: "none", stroke: C.gray, "stroke-width": 4 }, svg);
+  txt(svg, sx(1.05), sy(3.55), "start: constant speed", { class: "lab", style: `fill:${C.muted}`, "text-anchor": "end" });
+  // forced final move
+  txt(g1, sx(TF + 0.06), sy(4.35), "final move", { class: "note" });
+  txt(g1, sx(TF + 0.06), sy(4.35) + 26, "to 5 is required", { class: "note" });
+
+  // step 2: nudge the first step, and the work counted from there on
+  const g2 = group(svg, 2);
+  const dt = TF / N, x0 = sx(0), x1 = sx(dt);
+  el("line", { x1: x0, x2: x1, y1: sy(U_LIN[0]), y2: sy(U_LIN[0]), stroke: C.blue, "stroke-width": 7, "stroke-linecap": "round" }, g2);
+  const xm = (x0 + x1) / 2;
+  arrow(g2, xm, sy(U_LIN[0]) - 6, xm, sy(U_LIN[0] + 0.9), C.blue, mk("ah-blue"));
+  txt(g2, sx(-0.27), sy(1.3), "a little farther?", { class: "lab", style: `fill:${C.blue};font-weight:600`, "text-anchor": "start" });
+  const yb = sy(5.55);
+  el("path", { d: `M${x0},${yb + 14} V${yb} H${sx(TF)} V${yb + 14}`, fill: "none", stroke: C.blue, "stroke-width": 2.2 }, g2);
+  txt(g2, (x0 + sx(TF)) / 2, yb - 12, "total work from this step onward", { class: "lab", style: `fill:${C.blue}`, "text-anchor": "middle" });
+})();
+
+/* ------------------------------------------------------------------ slide 4: the result */
+(function () {
+  const svg = document.getElementById("fig-result"), mk = defs(svg);
+  const { sx, sy } = axes(svg, { w: 960, h: 640, m: { l: 78, r: 30, t: 30, b: 82 }, x: [-0.3, 2.4], y: [0, 5.5],
+                                  xt: [0, 0.5, 1, 1.5, 2], yt: [0, 1, 2, 3, 4, 5], xl: "time  <tspan class='labm'>t</tspan>",
+                                  yl: "trap center  <tspan class='labm'>λ</tspan>" });
+  el("path", { d: stairsPath(U_LIN, sx, sy), fill: "none", stroke: C.gray, "stroke-width": 3 }, svg);
+  el("path", { d: stairsPath(U_STAR, sx, sy), fill: "none", stroke: C.ink, "stroke-width": 2.4, "stroke-dasharray": "9 7" }, svg);
+  el("path", { d: stairsPath(U_RL, sx, sy), fill: "none", stroke: C.blue, "stroke-width": 4 }, svg);
+  // legend
+  const lg = el("g", {}, svg);
+  [["constant speed (start)", C.gray, ""], ["exact optimum, 20 steps", C.ink, "9 7"], ["learned (REINFORCE)", C.blue, ""]]
+    .forEach(([s, col, dash], i) => {
+      const y = 432 + i * 36, x = sx(1.3);
+      el("line", { x1: x, x2: x + 50, y1: y, y2: y, stroke: col, "stroke-width": col === C.blue ? 4 : 3, "stroke-dasharray": dash }, lg);
+      txt(lg, x + 62, y + 8, s, { class: "lab" });
+    });
+  // step 1: the first jump
+  const g1 = group(svg, 1);
+  arrow(g1, sx(0.32), sy(0.55), sx(0.035), sy(0.95), C.blue, mk("ah-blue"));
+  txt(g1, sx(0.34), sy(0.55) + 8, "jumps ahead at the start", { class: "lab", style: `fill:${C.blue};font-weight:600` });
+  // step 2: the last free step and the forced final jump
+  const g2 = group(svg, 2);
+  const xl = sx(TF - 0.05);
+  arrow(g2, sx(1.36), sy(3.95), xl - 4, sy(U_RL[N - 1]) + 6, C.blue, mk("ah-blue"));
+  arrow(g2, sx(1.36), sy(4.62), xl - 4, sy(U_LIN[N - 1]) + 2, C.gray, mk("ah-gray"));
+  txt(g2, sx(1.33), sy(4.62) + 8, "gray: already near 5", { class: "lab", style: `fill:${C.muted}`, "text-anchor": "end" });
+  txt(g2, sx(1.33), sy(3.95) + 8, "blue: stays back at 3.74", { class: "lab", style: `fill:${C.blue};font-weight:600`, "text-anchor": "end" });
+  txt(g2, sx(1.33), sy(3.95) + 36, "last position it chooses", { class: "note", "text-anchor": "end" });
+  arrow(g2, sx(TF) + 22, sy(U_RL[N - 1]), sx(TF) + 22, sy(DL) + 8, C.blue, mk("ah-blue"));
+  txt(g2, sx(TF) + 34, sy(4.45), "big", { class: "note", style: `fill:${C.blue}` });
+  txt(g2, sx(TF) + 34, sy(4.45) + 24, "final", { class: "note", style: `fill:${C.blue}` });
+  txt(g2, sx(TF) + 34, sy(4.45) + 48, "jump", { class: "note", style: `fill:${C.blue}` });
+})();
+
+/* ------------------------------------------------------------------ slide 5: why seeing the bead helps */
+function jumpPanel(id, xBead) {
+  const svg = document.getElementById(id), mk = defs(svg);
+  const KX = 112, KY = 118;
+  const sx = x => 90 + (x + 1.9) * KX, sy = U => 330 - U * KY;   // x in [-1.9, 3.6], U in [0, 2.6]
+  const D = 1;                                                   // the trap moves from 0 to D
+  const bowl = (c, attrs) => {
+    let d = "";
+    for (let i = 0; i <= 60; i++) {
+      const x = c - 2.2 + 4.4 * i / 60, U = 0.5 * (x - c) ** 2;
+      if (U > 2.2) continue;
+      d += (d ? " L" : "M") + `${sx(x)},${sy(U)}`;
+    }
+    return el("path", Object.assign({ d, fill: "none" }, attrs), svg);
+  };
+  // centre of a bead of radius r resting on the bowl centred at c, touching it at x
+  const rest = (c, x, r) => {
+    const X = sx(x), Y = sy(0.5 * (x - c) ** 2), sl = -KY * (x - c) / KX, L = Math.hypot(1, sl);
+    return [X + r * sl / L, Y - r / L];
+  };
+  el("rect", { x: 0, y: 0, width: 684, height: 390, rx: 20, fill: "#f3f1ec" }, svg);
+  bowl(0, { stroke: C.gray, "stroke-width": 2.5, "stroke-dasharray": "8 7" });
+  bowl(D, { stroke: C.ink, "stroke-width": 3.5 });
+  // centres and the move
+  for (const [c, s, col] of [[0, "old center", C.gray], [D, "new center", C.ink]]) {
+    el("line", { x1: sx(c), x2: sx(c), y1: sy(0), y2: 352, stroke: col, "stroke-width": 1.5, "stroke-dasharray": "4 5" }, svg);
+    txt(svg, sx(c) + (c ? 8 : -8), 378, s, { class: "note", "text-anchor": c ? "start" : "end", style: `fill:${col}` });
+  }
+  arrow(svg, sx(0) + 4, 352, sx(D) - 6, 352, C.ink, mk("ah-ink"), { "stroke-width": 2.4 });
+  // the bead does not move during the jump: its energy is read off both curves at the same x
+  const r = 15, U0 = 0.5 * xBead ** 2, U1 = 0.5 * (xBead - D) ** 2;
+  const [gx, gy] = rest(0, xBead, r), [bx, by] = rest(D, xBead, r);
+  el("circle", { cx: gx, cy: gy, r, fill: "none", stroke: C.bead, "stroke-width": 2.5, "stroke-dasharray": "4 4" }, svg);
+  el("circle", { cx: bx, cy: by, r, fill: C.bead }, svg);
+  const up = U1 > U0, col = up ? C.ink : C.orange, ax = Math.max(gx, bx) + r + 16;
+  arrow(svg, ax, gy, ax, by + (up ? 8 : -8), col, mk(up ? "ah-ink" : "ah-orange"), { "stroke-width": 3 });
+  txt(svg, 24, 40, "dashed: before the move", { class: "note" });
+}
+jumpPanel("fig-fbA", 0.0);
+jumpPanel("fig-fbB", 1.55);
+
+/* ------------------------------------------------------------------ deck engine */
+const slides = [...document.querySelectorAll(".slide")];
+const steps = slides.map(s => Math.max(0, ...[...s.querySelectorAll("[data-step]")].map(e => +e.dataset.step)));
+const presenter = new URLSearchParams(location.search).has("presenter");
+const chan = "BroadcastChannel" in window ? new BroadcastChannel("trap-deck") : null;
+let cur = 0, step = 0, t0 = null;
+
+function fit() {
+  const view = document.getElementById("view");
+  const k = Math.min(view.clientWidth / 1600, view.clientHeight / 900);
+  document.getElementById("stage").style.setProperty("--k", k);
+}
+function render() {
+  slides.forEach((s, i) => {
+    s.classList.toggle("active", i === cur);
+    s.setAttribute("aria-hidden", i === cur ? "false" : "true");
+  });
+  slides[cur].querySelectorAll("[data-step]").forEach(e => e.classList.toggle("on", +e.dataset.step <= step));
+  document.getElementById("num").textContent = cur ? `${cur} / ${slides.length - 1}` : "";
+  document.getElementById("bar").style.width = `${100 * cur / (slides.length - 1)}%`;
+  document.getElementById("ntitle").textContent = `${cur}. ${slides[cur].dataset.title}`;
+  document.getElementById("nstep").textContent = steps[cur] ? `click ${step} of ${steps[cur]}` : "";
+  document.getElementById("ntext").innerHTML = slides[cur].querySelector("aside.src").innerHTML;
+  const nx = slides[cur + 1];
+  document.getElementById("pnext").innerHTML = `<b>Now:</b> ${slides[cur].dataset.title}` +
+    (steps[cur] ? ` (click ${step} of ${steps[cur]})` : "") + (nx ? `<br><b>Next:</b> ${nx.dataset.title}` : "");
+  history.replaceState(null, "", `${location.search}#${cur}.${step}`);
+  tick();
+}
+function go(i, s, quiet) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  step = Math.max(0, Math.min(steps[cur], s));
+  render();
+  if (!quiet && chan) chan.postMessage({ cur, step, t0 });
+}
+function startClock() { if (t0 === null) t0 = Date.now(); }
+function next() { startClock(); step < steps[cur] ? go(cur, step + 1) : cur < slides.length - 1 && go(cur + 1, 0); }
+function prev() { startClock(); step > 0 ? go(cur, step - 1) : cur > 0 && go(cur - 1, steps[cur - 1]); }
+
+/* timer: elapsed time against the outline's targets (seconds per slide) */
+const targets = slides.map(s => +(s.dataset.target || 0));
+function mmss(sec) { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; }
+function tick() {
+  const el = document.getElementById("ntimer");
+  if (t0 === null) { el.textContent = "timer starts on the first click"; el.classList.remove("late"); return; }
+  const used = (Date.now() - t0) / 1000;
+  const due = targets.slice(0, cur + 1).reduce((a, b) => a + b, 0);
+  el.textContent = `${mmss(used)} elapsed · end this slide by ${mmss(due)} · total 9:00`;
+  el.classList.toggle("late", due > 0 && used > due);
+}
+setInterval(tick, 1000);
+
+if (chan) chan.onmessage = e => { if (e.data.t0 !== undefined) t0 = e.data.t0; go(e.data.cur, e.data.step, true); };
+
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === "Home") go(0, 0);
+  else if (k === "End") go(slides.length - 1, steps[slides.length - 1]);
+  else if (k === "f" || k === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  else if ((k === "n" || k === "N") && !presenter) document.getElementById("notes").classList.toggle("show");
+  else if (k === "p" || k === "P") window.open(location.pathname + "?presenter" + location.hash, "trap-presenter", "width=1280,height=760");
+  else if (k === "b" || k === "B" || k === ".") document.getElementById("blank").classList.toggle("show");
+  else if (k === "t" || k === "T") { t0 = Date.now(); if (chan) chan.postMessage({ cur, step, t0 }); tick(); }
+});
+document.getElementById("view").addEventListener("click", e => {
+  if (presenter) return;
+  const r = document.getElementById("view").getBoundingClientRect();
+  (e.clientX - r.left) < r.width * 0.25 ? prev() : next();
+});
+let tx = null;
+document.addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+document.addEventListener("touchend", e => {
+  if (tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 40) dx < 0 ? next() : prev();
+}, { passive: true });
+
+if (presenter) document.body.classList.add("presenter");
+window.addEventListener("resize", fit);
+const [hi, hs] = (location.hash.slice(1) || "0.0").split(".").map(Number);
+fit();
+go(hi || 0, hs || 0, true);
+</script>
+</body>
+</html>

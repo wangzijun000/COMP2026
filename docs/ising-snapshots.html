@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Ising snapshots · Wang Zijun</title>
+<link rel="stylesheet" href="style.css">
+<script>
+window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+<body>
+<header class="topbar"><div class="inner">
+  <a class="brand" href="index.html">Wang Zijun · Portfolio</a>
+  <nav><a href="index.html">Home</a><a href="trap-dragging.html">Trap dragging</a><a href="boltzmann-generator.html">Boltzmann generator</a><a href="ising-snapshots.html" class=active>Ising snapshots</a><a href="workflow.html">How I worked</a></nav>
+</div></header>
+<section class="hero"><div class="inner">
+  <p class="kicker">Project 3 · Unsupervised learning</p>
+  <h1>Finding a quantum phase transition in snapshots, without being told the order parameter</h1>
+  <p class="lede">PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself and locates the critical field by finite-size scaling. Every PCA number has an exact value computed from the wavefunction.</p>
+  
+</div></section>
+<main>
+<article>
+
+<h2><span class="step">The question</span>Can PCA find a phase transition nobody told it about?</h2>
+<p>The transverse-field Ising chain, with $J=1$ and periodic boundaries,</p>
+<p>$$H = -J\sum_{i=1}^{L} Z_iZ_{i+1} - h\sum_{i=1}^{L} X_i ,$$</p>
+<p>is a ferromagnet for $h&lt;1$ and a paramagnet for $h&gt;1$, with a quantum critical point at $h_c=1$. A quantum
+simulator does not hand you the wavefunction. It measures every spin in the $z$ basis and returns one bit string
+with probability $|\psi(s)|^2$: a <strong>snapshot</strong>. I took thousands of snapshots per field, ran PCA on them,
+and asked two things: does PCA find the transition, and what exactly did it compute?</p>
+
+<figure>
+  <img src="fig/ising_c03_0.png" alt="Top: forty snapshots of a 12-site chain at h = 0.3, 1 and 2. Bottom: PCA explained-variance ratio of the first component versus h for five chain lengths, with exact curves.">
+  <figcaption>Top: forty snapshots of an $L=12$ chain (rows are shots, columns are sites). At $h=0.3$ almost every shot
+  is one colour, and both colours appear; at $h=2$ it is salt-and-pepper. Bottom: the fraction of variance carried by
+  the first principal component (points) against the exact $\langle m^2\rangle$ (lines) for $L=6$–14.</figcaption>
+</figure>
+
+<h2><span class="step">The exact answer</span>Every PCA number has a counterpart</h2>
+<p>Exact diagonalization gives $\psi$ for chains up to $L=14$, checked against the free-fermion (Jordan–Wigner) ground-state
+energy to $10^{-14}$. Along the way there was a trap. For $h&lt;1$ the lowest even and odd states are split by a gap far
+below double precision, and the sparse solver returns an arbitrary mix of the two: a symmetry-broken state with
+$\langle m\rangle\approx-0.97$. The energy check cannot see this, since both states have the same energy to $10^{-14}$. Only the
+parity $\langle P\rangle$ can. Projecting onto the even sector restores the cat state that a finite chain really has.</p>
+
+<h2><span class="step">Results</span>PCA finds the magnetization, and the reason is symmetry</h2>
+<p><strong>Prediction, written before running PCA.</strong> If the first component is the uniform vector, its eigenvalue is
+$\frac1L\sum_{ij}\langle Z_iZ_j\rangle = L\langle m^2\rangle$, and since the trace of the covariance is $L$, the explained-variance
+ratio is exactly $\mathrm{EVR}_1=\langle m^2\rangle$. Over 195 points (five sizes, 39 fields) the snapshot $\mathrm{EVR}_1$ agrees with
+the exact $\langle m^2\rangle$ at the level of shot noise: $\chi^2/\text{dof}=0.84$, on both sides of the transition.</p>
+<p><strong>What PCA actually computed.</strong> The ground state is translation invariant, so the covariance is circulant,
+$C_{ij}=G(i-j)$. Every circulant matrix is diagonalized by Fourier modes, with eigenvalues equal to the static structure
+factor $S(k)$. So PCA did not discover its eigenvectors; symmetry fixed them. All PCA decides is their order, and "PCA found
+the order parameter" means "$S(0)$ dominates the spectrum". The snapshot spectrum matches the exact $S(k)$ pair by pair.</p>
+<figure class="wide">
+  <img src="fig/ising_c20_0.png" alt="Left: exact eigenvalues of the covariance as a function of wavevector for several fields. Right: sample principal components at h = 1, which are sinusoids.">
+  <figcaption>Left: the eigenvalues of the covariance are the structure factor $S(k)$, peaked at $k=0$ in the ordered phase.
+  Right: the sample principal components at $h=1$ are the Fourier modes, in pairs $\pm k$.</figcaption>
+</figure>
+<p><strong>The limitation.</strong> PCA sees only the two-point function. Gaussian vectors drawn with the exact covariance give the
+same PCA spectrum within shot noise, but a Binder cumulant of $-0.004$ against the snapshots' $0.631$. The two-peaked
+histogram that signals order is four-point information, which PCA cannot see. It is read off after projecting onto PC1.</p>
+
+<h2><span class="step">Locating $h_c$</span>Binder crossings, and two traps in reading them</h2>
+<p>The Binder cumulant $U_L = 1-\langle m^4\rangle/3\langle m^2\rangle^2$ of the PC1 projection crosses for different $L$ near $h_c$. From the
+exact curves the crossings drift toward 1 as $\bar L^{-2}$, and the extrapolation gives $h_c=1.0008$. From snapshots alone,
+with $10^4$ shots per field, a crossing is pinned to about 1%. Two traps showed up:</p>
+<ul>
+  <li><strong>The fit window moves the root.</strong> A quadratic fit on $[0.85, 1.15]$ shifts even the exact crossing by 0.005,
+  comparable to the error bar. The honest comparison is the exact curve processed the same way.</li>
+  <li><strong>"First sign change" is biased low.</strong> Over 500 replicate experiments it lands 1.7 of its own spreads low,
+  every time. In a single experiment it just looks unlucky. The quadratic root is unbiased.</li>
+</ul>
+<figure class="wide">
+  <img src="fig/ising_c31_0.png" alt="Left: snapshot Binder cumulants for L = 8, 10, 12 against exact curves. Right: crossing estimates versus shots per field, against the exact crossing under the same fit.">
+  <figcaption>The bottleneck is system size, not shots: at $10^4$ shots the statistical error is 1% of $h_c$, while the
+  $(10,12)$ crossing itself sits 2.8% below $h_c$. An experiment should spend its budget on more sizes.</figcaption>
+</figure>
+
+<h2><span class="step">Further</span>Four variations, each predicted first</h2>
+<ul>
+  <li><strong>Antiferromagnet: held exactly.</strong> A sublattice rotation maps it onto the ferromagnet, so PC1 is the staggered
+  vector and every number equals the ferromagnet's.</li>
+  <li><strong>Frustrated chain (ANNNI): held.</strong> The period-4 phase shows up as a degenerate pair at $k=\pi/2$ that carries
+  almost all the variance, split only by shot noise. A $(\kappa,h)$ map shows where PCA's answer changes.</li>
+  <li><strong>Readout error: held, with a twist.</strong> A 3% misread rate makes the raw Binder crossings look closer to $h_c$,
+  and the extrapolation then overshoots to 1.008. Inverting the known readout kernel on the histogram of $m$ fixes it.</li>
+  <li><strong>The wrong basis: held.</strong> Measured in $x$, no component dominates at any $h$. The transition is in $\langle X\rangle$
+  itself, which is a mean, and PCA subtracts the mean first.</li>
+</ul>
+<figure class="wide">
+  <img src="fig/ising_c38_0.png" alt="Two heat maps over kappa and h: which Fourier mode PCA picks, and how much of the variance it carries.">
+  <figcaption>ANNNI chain at $L=12$: the wavevector PCA's top mode picks (left) and how dominant it is (right). The ferromagnet
+  ($k=0$) and the period-4 phase ($k=\pi/2$) appear as the two bright regions.</figcaption>
+</figure>
+
+<h2><span class="step">Verification</span>How I know it is right</h2>
+<p>The notebook runs 37 automated checks; all pass. The ones that carry the argument:</p>
+<table class="checks">
+  <tr><th>check</th><th>result</th></tr>
+  <tr><td>ED ground-state energy equals free fermions</td><td class="pass">$1.6\times10^{-14}$</td></tr>
+  <tr><td>raw solver falls into the parity trap; projection restores $\langle P\rangle=1$</td><td class="pass">pass</td></tr>
+  <tr><td>$\mathrm{EVR}_1$ equals exact $\langle m^2\rangle$ within shot noise, 195 points</td><td class="pass">$\chi^2/\text{dof}=0.84$</td></tr>
+  <tr><td>PCA of the exact covariance equals the exact $S(k)$</td><td class="pass">$1.5\times10^{-14}$</td></tr>
+  <tr><td>Gaussian surrogate: same PCA, different Binder cumulant</td><td class="pass">$\Delta U=0.635$</td></tr>
+  <tr><td>extrapolated $h_c=1$ within $10^{-3}$</td><td class="pass">1.0008</td></tr>
+  <tr><td>snapshot crossings agree with the exact curves under the same fit</td><td class="pass">max $|z|=0.70$</td></tr>
+</table>
+
+<h2><span class="step">Next</span>Where I would push</h2>
+<ul>
+  <li>Larger chains with tensor-network sampling, to close the finite-size gap that dominates the error.</li>
+  <li>A nonlinear method (an autoencoder) against the same exact benchmarks, to see what it finds beyond $S(k)$.</li>
+  <li>Quench dynamics: snapshots after a sudden change of $h$.</li>
+</ul>
+<p>Notebook: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Quantum_Ising_Snapshots.ipynb">Quantum_Ising_Snapshots.ipynb</a> ·
+code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/11_Finding_Structure">agentic/11_Finding_Structure</a></p>
+
+</article>
+
+<div class="pager"><a href="boltzmann-generator.html">← Boltzmann generator</a><a href="workflow.html">How I worked →</a></div>
+</main>
+<footer><div class="inner">
+  Wang Zijun · COMP2026 Computational Physics, Fall 2026 ·
+  code and notebooks on <a href="https://github.com/wangzijun000/COMP2026">GitHub</a>
+</div></footer>
+</body>
+</html>
