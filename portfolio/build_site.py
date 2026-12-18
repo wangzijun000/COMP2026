@@ -15,40 +15,33 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
     ('index', 'Home', 'Three machine-learning methods for statistical physics',
      'Wang Zijun · COMP2026 Computational Physics · Portfolio',
      'Three machine-learning methods for statistical physics',
-     'Can reinforcement learning find an optimal protocol, a generative model recover free energies, and PCA '
-     'identify a quantum phase transition? In each project, I used independent physics calculations to test what '
-     'the algorithm learned.'),
+     'In these three projects, I explored how machine learning can help solve problems in statistical physics, '
+     'and how to use physics to check what a machine has learned.'),
     ('trap-dragging', 'Trap dragging', 'Optimal trap dragging',
      'Project 1 · Reinforcement learning',
-     'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',
-     'Move an optical trap a fixed distance in a fixed time while wasting as little work as possible. An agent '
-     'that sees only the work it paid recovers more than 99.5% of the possible saving, and letting it watch the '
-     'bead lowers the work further. In stiffer and softer traps, where there is no closed form, the textbook '
-     'protocol can do worse than constant speed while the agent still gets 98–99% of the saving. Watching the '
-     'bead is worth most in the stiffest trap, the opposite of my prediction.'),
+     'Dragging a Brownian bead',
+     'Imagine using a laser to move a microscopic bead through water, a fixed distance in a fixed time. How '
+     'should you move the laser to minimize the work done? Would it help to track the bead along the way, and '
+     'what changes when the trap is not harmonic?'),
     ('boltzmann-generator', 'Boltzmann generator', 'Boltzmann generator',
      'Project 2 · Generative models',
      'Can a normalizing flow give free energies we can trust?',
-     r'A particle in a double well rarely crosses its $8\,k_BT$ barrier: after 20 relaxation times only about 3% '
-     'of walkers started in well A have reached B. A normalizing flow samples both wells at once, and because its '
-     'density is exact, its samples can be reweighted to give the free-energy difference, at its training '
-     "temperature and away from it. The flow's own error bars cannot be trusted, because its importance weights "
-     'have infinite variance. Drawing 5% of the samples from a broad Gaussian repairs them in two dimensions; '
-     r'over 100 runs per setting, the error bar on $\Delta F$ holds up to 16 dimensions and nothing holds at 32.'),
+     'A particle moving in a double-well potential can remain trapped in one well throughout a simulation. Can '
+     'we use a generative model to sample both wells, determine which one the particle prefers at equilibrium, '
+     'and estimate how reliable our answer is?'),
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
      'How much of a quantum phase transition can PCA read from snapshots?',
-     'PCA on measurement snapshots of the transverse-field Ising chain recovers the magnetization, because '
-     'translation symmetry fixes the Fourier basis and ferromagnetic correlations make the uniform mode dominant. '
-     'The Binder cumulant, a four-point quantity PCA cannot see, locates the critical field. After a quench from '
-     'a ferromagnetic cat state across the critical field, the fraction of fully polarized snapshots is the '
-     'Loschmidt echo. Its rate function develops cusps only in the thermodynamic limit, and resolving the first '
-     'one on longer chains takes exponentially many snapshots.'),
+     'A quantum simulator can measure every spin in a magnet at once, and each time it returns a row of up and '
+     'down spins. If you collected thousands of these snapshots, could you discover a phase transition without '
+     'knowing beforehand what to look for? And what would they show after the magnet is suddenly knocked out of '
+     'equilibrium?'),
     ('workflow', 'How I worked', 'How I worked with agents',
      'Method',
      'How I worked with coding agents',
-     'Plan in a markdown file, write the prediction before running, and do not trust a number until an independent '
-     'calculation agrees with it.'),
+     'Coding agents made it possible for me to take on more ambitious physics problems. They also raised a '
+     'question I kept returning to all semester: how do I know whether a calculation I did not write entirely '
+     'myself is correct?'),
 ]
 
 TEMPLATE = """<!DOCTYPE html>

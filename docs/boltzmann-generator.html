@@ -18,7 +18,7 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fon
 <section class="hero"><div class="inner">
   <p class="kicker">Project 2 · Generative models</p>
   <h1>Can a normalizing flow give free energies we can trust?</h1>
-  <p class="lede">A particle in a double well rarely crosses its $8\,k_BT$ barrier: after 20 relaxation times only about 3% of walkers started in well A have reached B. A normalizing flow samples both wells at once, and because its density is exact, its samples can be reweighted to give the free-energy difference, at its training temperature and away from it. The flow's own error bars cannot be trusted, because its importance weights have infinite variance. Drawing 5% of the samples from a broad Gaussian repairs them in two dimensions; over 100 runs per setting, the error bar on $\Delta F$ holds up to 16 dimensions and nothing holds at 32.</p>
+  <p class="lede">A particle moving in a double-well potential can remain trapped in one well throughout a simulation. Can we use a generative model to sample both wells, determine which one the particle prefers at equilibrium, and estimate how reliable our answer is?</p>
   
 </div></section>
 <main>
