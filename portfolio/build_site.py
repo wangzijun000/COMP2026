@@ -28,13 +28,15 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'Crossing a free-energy barrier with a normalizing flow',
      'A particle in a double well stays in one well for thousands of relaxation times. A normalizing flow '
      'samples both wells at once, and its exact density turns every sample into an unbiased reweighting estimate '
-     'of the free-energy difference, provided the weights are honest.'),
+     'of the free-energy difference, provided the weights are honest. The extension tests safety nets shaped by the '
+     'flow in up to 32 dimensions.'),
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
      'Finding a quantum phase transition in snapshots, without being told the order parameter',
      'PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself and '
      'locates the critical field by finite-size scaling. Every PCA number has an exact value computed from the '
-     'wavefunction.'),
+     'wavefunction. The extension follows the snapshots after a sudden quench, where a dynamical phase transition '
+     'shows up in the fraction of fully polarized shots.'),
     ('workflow', 'How I worked', 'How I worked with agents',
      'Method',
      'How I worked with coding agents',

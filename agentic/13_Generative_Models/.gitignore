@@ -1,6 +1,18 @@
-# Track only the project brief and the notebook; everything the
-# agentic session generated alongside them stays local.
+# Track the project brief and the notebook, plus the extension
+# (plan, code, notebook, trained flows and cached results) so that the
+# portfolio's extension notebook can be rerun from the repository.
+# Everything else the agentic session generated stays local.
 *
 !.gitignore
 !Boltzmann_Generator.md
 !Boltzmann_Generator.ipynb
+!Extension_Plan.md
+!BG_Extension.ipynb
+!bg.py
+!flows.py
+!bg_ext.py
+!run_ext.py
+!build_ext_nb.py
+!ext_results/
+!ext_results/*.pt
+!ext_results/*.npz

@@ -73,8 +73,122 @@ with $10^4$ shots per field, a crossing is pinned to about 1%. Two traps showed 
   ($k=0$) and the period-4 phase ($k=\pi/2$) appear as the two bright regions.</figcaption>
 </figure>
 
+<h2><span class="step">Extension</span>Snapshots after a quench</h2>
+<p>Everything above used ground states. Here the state is not an eigenstate. I prepared the ground state at a field
+$h_0$, switched suddenly to $h_1$, evolved exactly ($L\le14$, <code>expm_multiply</code> on the full $2^L$ space) and took
+$z$-basis snapshots of $\psi(t)$. Two questions: which of the exact statements about PCA survive out of equilibrium, and
+can a dynamical quantum phase transition be read off the snapshots? The plan, with a check for each step and the
+predictions, was written before any code ran, and later additions to it are timestamped:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Extension_Plan.md">Extension_Plan.md</a>.</p>
+
+<div class="callout">
+  <p class="label">What I found</p>
+  <ul>
+    <li><strong>The symmetry argument survives exactly.</strong> The evolved state is still translation invariant and
+    flip symmetric, so the covariance stays circulant and PCA's eigenvalues are still $S(k,t)$, to $10^{-14}$.</li>
+    <li><strong>"PCA finds the magnetization" does not.</strong> After a quench into the ferromagnet, the top component
+    becomes a long-wavelength domain pattern ($k=2\pi/L$) from $t\approx1.8$ on. I predicted the opposite.</li>
+    <li><strong>The fraction of fully polarized snapshots is the Loschmidt echo, exactly.</strong> Counting them in $10^4$
+    shots measures the echo within binomial errors at every $L$ and time, and a free-fermion formula reproduces it to
+    $10^{-12}$.</li>
+    <li><strong>The cusp exists only in the formula.</strong> $L\le14$ cannot show a kink. The closed form, checked
+    against exact diagonalization, shows it emerging between $L=50$ and 1000.</li>
+  </ul>
+  <p>Five of my written checks failed, all of them predictions. Each is explained below and tested by a labelled
+  follow-up in the notebook.</p>
+</div>
+
+<h3>PCA out of equilibrium</h3>
+<p>The quench Hamiltonian commutes with translations, reflections and the global spin flip, and the initial state is
+invariant under all three, so $\psi(t)$ is too. Then $\langle Z_i\rangle=0$, the covariance is circulant, its eigenvectors
+are Fourier modes, and $\mathrm{EVR}_1=\max_kS(k,t)/L$, which equals $\langle m^2\rangle(t)$ whenever $k=0$ is on top. All of
+this held to $10^{-14}$ in two quenches at $L=12$: out of the ferromagnet (cat state at $h_0=0$, to $h_1=1.25$) and into it
+($h_0=2$ to $h_1=0.5$). What can change is which $k$ is on top.</p>
+<figure class="wide">
+  <img src="fig/ising_ext_pca.png" alt="Left and middle: explained-variance ratio of the first component against time after two quenches, snapshots against exact curves. Right: structure factor at four wavevectors against time after the quench into the ferromagnet.">
+  <figcaption>Left: out of the ferromagnet, the first component stays $k=0$ and $\mathrm{EVR}_1=\langle m^2\rangle$; the long-distance
+  correlator $G(L/2,t)$ (blue) touches zero near the first cusp time (dashed). Middle: into the ferromagnet, $\mathrm{EVR}_1$
+  (dashed) leaves $\langle m^2\rangle$ (red) at $t\approx1.8$. Right: the reason, $S(2\pi/L)$ overtakes $S(0)$. Points are
+  5000 snapshots per time.</figcaption>
+</figure>
+<p>Out of the ferromagnet, $k=0$ stays on top at 560 of 601 times, and the 41 exceptions come only where the spectrum is
+nearly flat ($\mathrm{EVR}_1\le0.143$, against $2/L=0.167$), as predicted. The snapshot $\mathrm{EVR}_1$ follows the exact value
+within shot noise ($\chi^2/\text{dof}=1.05$).</p>
+<p><strong>Into the ferromagnet my prediction failed.</strong> I expected ferromagnetic correlations to build and $k=0$ to
+stay on top, from a $t^2$ expansion. $\langle m^2\rangle$ does rise first, from 0.155 to 0.265, but then falls below where it
+started (0.117). From $t=1.77$ the $k=\pm2\pi/L$ pair is on top and carries up to 22% of the variance: one up domain and
+one down domain around the ring. In real space, $G(r,t)$ turns negative at $r\ge3$ from $t\approx1.6$. That time is the
+same at $L=8$, 10, 12 and 14 (1.58–1.62 for $r=4$), so the negative lobe belongs to the bulk dynamics; the ring only decides
+which $k$ represents it. Quasiparticle pairs separate at up to 2 sites per unit time, so the light cone reaches $r=3$ at
+about the right time. Why the lobe is negative I have not worked out. Here the snapshot $\mathrm{EVR}_1$ also sat
+high ($\chi^2/\text{dof}=2.86$): with a degenerate $\pm k$ pair on top, the sample's first eigenvalue is the larger of two
+noisy estimates of the same number. The unbiased per-shot Fourier power gives $\chi^2/\text{dof}=1.16$.</p>
+<p>One more prediction missed by a hair. I expected $\langle m^2\rangle$ to dip near the first cusp time $t^*_0=1.047$
+(defined below), because after a quench out of the ordered phase the order parameter oscillates with the same mode as the
+cusps. Its first minimum is at 0.83, 21% early, against the 20% I allowed. My argument was about the long-distance
+correlator, and $\langle m^2\rangle$ also averages in short distances. $G(L/2,t)$ itself touches zero at $t=1.00$ at
+$L=12$ and 14.</p>
+
+<h3>A dynamical phase transition in the polarized fraction</h3>
+<p>Start from the cat state $\psi_0=(|{\Uparrow}\rangle+|{\Downarrow}\rangle)/\sqrt2$. The Hamiltonian commutes with the global
+flip $P$, so $P\psi(t)=\psi(t)$, and the amplitudes on all-up and all-down are equal, $\langle{\Uparrow}|\psi\rangle=\langle{\Downarrow}|\psi\rangle=a$.
+Then $\langle\psi_0|\psi(t)\rangle=\sqrt2\,a$, and</p>
+<p>$$\mathcal L(t)=|\langle\psi_0|\psi(t)\rangle|^2=2|a|^2=P_{\Uparrow}(t)+P_{\Downarrow}(t).$$</p>
+<p>The Loschmidt echo is the probability that a snapshot is fully polarized, either way. Jordan–Wigner gives it in closed
+form as a product over antiperiodic momenta $k=(2n+1)\pi/L$,</p>
+<p>$$\mathcal L(t)=\prod_{k>0}\left[1-\sin^22\Delta\theta_k\,\sin^2\varepsilon_kt\right],$$</p>
+<p>where $\Delta\theta_k$ is the difference of Bogoliubov angles at $h_1$ and $h_0$, and for $h_0=0$</p>
+<p>$$\sin2\Delta\theta_k=\frac{h_1\sin k}{\sqrt{1+h_1^2-2h_1\cos k}},\qquad \varepsilon_k=2\sqrt{1+h_1^2-2h_1\cos k}.$$</p>
+<p>A factor can vanish only where $\Delta\theta_{k^*}=\pi/4$, i.e. $\cos k^*=1/h_1$, which exists only for a
+quench across $h_c=1$. In the thermodynamic limit the rate function $\lambda(t)=-\ln\mathcal L/L$ then has cusps at
+$t^*_n=(2n+1)\pi/2\varepsilon_{k^*}$. Before choosing $h_1$ I estimated by hand how small the echo gets: at $L=14$ with $10^4$
+shots it must stay above about $10^{-3}$. That ruled out $h_1=2$ ($\lambda\approx0.55$ at the cusp) and gave $h_1=1.25$,
+with $k^*=36.9^\circ$ and $t^*_n=\pi/3,\ \pi,\ 5\pi/3$.</p>
+<figure class="wide">
+  <img src="fig/ising_ext_echo.png" alt="Left: rate function from snapshot counts for four chain lengths against exact curves and the infinite-chain limit, with a control quench. Right: closed-form rate function near the first cusp for chain lengths 14 to 1000.">
+  <figcaption>Left: $\lambda(t)$ from the fraction of fully polarized shots ($10^4$ per point) for $L=8$–14, against the exact
+  curves, the $L\to\infty$ limit (black) and a control quench within the ferromagnet (grey). Dotted lines mark $t^*_n$.
+  Right: the closed form near the first cusp for $L=14$ to 1000.</figcaption>
+</figure>
+<p>The identity holds to $10^{-15}$. The closed form with antiperiodic momenta matches exact diagonalization to
+$8\times10^{-13}$ at every $L$ from 6 to 14, for both quenches; with periodic momenta it is off by 0.2 to 0.8. Counting
+polarized shots measures the echo within binomial errors: $\chi^2/\text{dof}=0.97$ over 300 points (5 sizes, 60 times).
+In the limit $L\to\infty$, $\lambda(t^*_0)=0.331$, against my hand estimate of 0.335. The slope jumps at the first
+three cusps are $-0.557$, $-0.074$ and $-0.027$, as a local expansion near $k^*$ predicts, so only the first cusp is strong.
+Inside the ferromagnet ($h_1=0.5$) there is no cusp: $\lambda$ stays below 0.06 and is smooth to $10^{-11}$.</p>
+<p><strong>What $L\le14$ can and cannot show.</strong> Up to $t^*_0/2$ the $L=14$ curve agrees with the infinite chain to
+$5\times10^{-4}$. Near $t^*_0$ each size is dominated by its allowed momentum closest to $k^*$. At $L=14$ that momentum is
+$1.7^\circ$ away and $\lambda$ overshoots to 0.577; at $L=8$ and 10 the nearest is $14^\circ$ or more away and $\lambda$ stays
+below 0.331 between $t=0.8$ and 1.3. So the approach is not monotonic in $L$, and every finite curve is smooth.
+After $t\approx1.5$ the finite chains see their own revivals: quasiparticles move at up to 2 sites per unit time, so a 14-site ring stays clean only until about
+3.5, and the second and third cusps are out of reach. The closed form has no such limit, and at $L=1000$ it is within 0.004
+of the infinite chain everywhere in the window.</p>
+<p>One prediction failed here. I required the $L=14$ echo to stay above $10^{-3}$, and it drops to $3.1\times10^{-4}$ at
+$t=1.01$: three expected shots in $10^4$, and at one of the 61 times none came up. My estimate was made at $t^*_0$ itself,
+where the echo is $1.7\times10^{-3}$. The deeper dip comes from the single factor with $k=3\pi/14$, whose floor is
+$8.5\times10^{-4}$, reached when $\varepsilon_kt=\pi/2$. That is before $t^*_0$, since $\varepsilon_k>\varepsilon_{k^*}$, and the
+minimum sits there to within the grid step.</p>
+<p>The polarized fraction is an $L$-point quantity, the probability that all $L$ spins agree. PCA sees only
+$\langle Z_iZ_j\rangle$, and its first eigenvalue, $\langle m^2\rangle$, has no feature at $t^*_0$. The transition is in the snapshots, but only for
+someone who counts the right bit strings. Counting returns to all-up or all-down is also how the transition was
+observed with trapped ions, there from a polarized initial state (Jurcevic <em>et al.</em>, PRL 119, 080501, 2017).</p>
+
+<div class="callout orange">
+  <p class="label">Verdict on the predictions</p>
+  <p><strong>Held:</strong> circulant covariance and $S(k,t)$ at all times; the short-time law $G(r,t)=1-4h_1^2t^2$; a non-zero
+  $k$ wins out of the ferromagnet only when nothing dominates; polarized fraction = echo; the closed form with antiperiodic
+  momenta; snapshot counts within binomial errors; $\lambda(t^*_0)$, the slope jumps and the position of the cusp; $L=14$
+  overshoots and $L=10$ undershoots; early-time and $L=1000$ convergence; no cusp inside the ferromagnet; the long-time limit
+  0.220.</p>
+  <p><strong>Failed:</strong> "$k=0$ stays on top after a quench into the ferromagnet" and "$\langle m^2\rangle$ stays above its
+  initial value" (both wrong after $t\approx1.8$). "$\langle m^2\rangle$ dips within 20% of $t^*_0$" (21%). "Snapshot $\mathrm{EVR}_1$
+  within shot noise" into the ferromagnet (pair bias). "The $L=14$ echo stays above $10^{-3}$" ($3.1\times10^{-4}$).</p>
+</div>
+
 <h2><span class="step">Verification</span>How I know it is right</h2>
-<p>The notebook runs 37 automated checks; all pass. The ones that carry the argument:</p>
+<p>The seed notebook runs 37 automated checks; all pass. The extension notebook runs 38, and 33 pass. All five failures
+are predictions, kept as I wrote them; five labelled follow-up checks test the explanations, and all pass. The ones that carry
+the argument:</p>
 <table class="checks">
   <tr><th>check</th><th>result</th></tr>
   <tr><td>ED ground-state energy equals free fermions</td><td class="pass">$1.6\times10^{-14}$</td></tr>
@@ -84,15 +198,34 @@ with $10^4$ shots per field, a crossing is pinned to about 1%. Two traps showed 
   <tr><td>Gaussian surrogate: same PCA, different Binder cumulant</td><td class="pass">$\Delta U=0.635$</td></tr>
   <tr><td>extrapolated $h_c=1$ within $10^{-3}$</td><td class="pass">1.0008</td></tr>
   <tr><td>snapshot crossings agree with the exact curves under the same fit</td><td class="pass">max $|z|=0.70$</td></tr>
+  <tr><td>extension: norm, energy and parity conserved by the evolution; agrees with dense $e^{-iHt}$</td><td class="pass">$10^{-12}$</td></tr>
+  <tr><td>extension: covariance circulant and PCA of it $=S(k,t)$ at every time, both quenches</td><td class="pass">$3\times10^{-14}$</td></tr>
+  <tr><td>extension: polarized fraction $=$ Loschmidt echo, every $L$ and $t$</td><td class="pass">$8\times10^{-16}$</td></tr>
+  <tr><td>extension: free-fermion echo (antiperiodic $k$) $=$ exact diagonalization, $L=6$–14</td><td class="pass">$8\times10^{-13}$</td></tr>
+  <tr><td>extension: snapshot echo within binomial errors, 300 points</td><td class="pass">$\chi^2/\text{dof}=0.97$</td></tr>
+  <tr><td>extension: slope jumps at the cusps equal the local expansion</td><td class="pass">$-0.557$, $-0.074$</td></tr>
+  <tr><td>extension: no cusp for a quench within the ferromagnet</td><td class="pass">$6\times10^{-12}$</td></tr>
+  <tr><td>prediction: $k=0$ stays on top after a quench into the ferromagnet</td><td class="miss">failed ($k=2\pi/L$ from $t=1.77$)</td></tr>
+  <tr><td>prediction: $\langle m^2\rangle$ stays above its initial value after that quench</td><td class="miss">failed (0.117 against 0.155)</td></tr>
+  <tr><td>prediction: $\langle m^2\rangle$ has its first minimum within 20% of $t^*_0$</td><td class="miss">21% (0.83 against 1.047)</td></tr>
+  <tr><td>prediction: snapshot $\mathrm{EVR}_1$ within shot noise after the quench into the ferromagnet</td><td class="miss">$\chi^2/\text{dof}=2.86$; unbiased estimator 1.16</td></tr>
+  <tr><td>prediction: the $L=14$ echo stays above $10^{-3}$ up to $t=1.5$</td><td class="miss">$3.1\times10^{-4}$</td></tr>
 </table>
 
 <h2><span class="step">Next</span>Where I would push</h2>
 <ul>
   <li>Larger chains with tensor-network sampling, to close the finite-size gap that dominates the error.</li>
   <li>A nonlinear method (an autoencoder) against the same exact benchmarks, to see what it finds beyond $S(k)$.</li>
-  <li>Quench dynamics: snapshots after a sudden change of $h$.</li>
+  <li>Why the correlations turn negative after a quench into the ferromagnet. The exact order-parameter
+  correlator of the free-fermion chain would settle whether this is the same mode as the cusps.</li>
+  <li>Quenches from $h_0\neq0$, where the polarized fraction is no longer the echo, and the echo has to be
+  rebuilt from the full distribution of bit strings.</li>
+  <li>Readout error on the polarized fraction. It is an $L$-point quantity, so a misread rate $p$ suppresses it
+  by roughly $(1-p)^L$ and corrupts the rate function by about $p$ per site.</li>
 </ul>
-<p>Notebook: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Quantum_Ising_Snapshots.ipynb">Quantum_Ising_Snapshots.ipynb</a> ·
+<p>Notebooks: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Quantum_Ising_Snapshots.ipynb">Quantum_Ising_Snapshots.ipynb</a> (seed) ·
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Quench_Snapshots.ipynb">Quench_Snapshots.ipynb</a> (extension) ·
+plan: <a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Extension_Plan.md">Extension_Plan.md</a> ·
 code: <a href="https://github.com/wangzijun000/COMP2026/tree/main/agentic/11_Finding_Structure">agentic/11_Finding_Structure</a></p>
 
 </article>

@@ -7,16 +7,20 @@ that way.</p>
 
 <h3>1. Plan in a file, with the verification written down first</h3>
 <p>Each project started from a markdown brief that broke the work into steps. For every step the brief said what would
-verify it before the next step began. The agent was pointed at that file and held to its structure. The extension of
-Project 1 has its plan in the repository, each part timestamped before the code for it ran:
-<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Anharmonic_Plan.md</a>.</p>
+verify it before the next step began. The agent was pointed at that file and held to its structure. The extensions
+have their plans in the repository, each part timestamped before the code for it ran:
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/12_Reinforcement_Learning/Anharmonic_Plan.md">Project 1</a>,
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/13_Generative_Models/Extension_Plan.md">Project 2</a>,
+<a href="https://github.com/wangzijun000/COMP2026/blob/main/agentic/11_Finding_Structure/Extension_Plan.md">Project 3</a>.</p>
 
 <h3>2. Choose problems with an exact counterpart, and check every number against it</h3>
 <p>The three seed notebooks run 113 automated checks between them (49, 27 and 37), and all of them pass. The extension of
 Project 1 adds 51, of which 47 pass; three of the four that fail are predictions, kept as written, and the fourth is a grid check that one more halving of
-the grid settled. A check compares a
+the grid settled. The extension of Project 2 adds 23, of which 16 pass; six of the seven failures are predictions, and the
+seventh is a stricter test of honest error bars, not in the plan, that the best sampler also fails. The extension of
+Project 3 adds 38, of which 33 pass; all five failures are predictions. A check compares a
 learned or simulated number with an exact one: a closed form, a linear solve, a Bellman recursion, a quadrature, exact
-diagonalization, or a Fokker–Planck grid. Monte Carlo checks use their own error bars, and the error bars themselves are
+diagonalization, a free-fermion formula, or a Fokker–Planck grid. Monte Carlo checks use their own error bars, and the error bars themselves are
 tested where that is possible: z-scores over independent seeds, $\chi^2$ over a sweep, bootstrap.</p>
 
 <h3>3. Write the prediction before running, and keep the ones that fail</h3>
@@ -40,12 +44,29 @@ These are the ones that failed or needed a correction, and what replaced them:</
       <td>I reasoned from the fully relaxed limit, which does hold. At short times feedback mainly removes the cost of not knowing where the bead is, and that cost is largest in a stiff trap.</td></tr>
   <tr><td>Stiff traps reach negative work later (Project 1 extension)</td><td class="miss">sooner: 4.85 against 6.54</td>
       <td>A stiff trap relaxes faster, so it approaches its shallower limit sooner. The crossing depends on the rate, not only on the limit.</td></tr>
+  <tr><td>A Student-t latent component, whose weights are bounded, keeps $\ln Z$ honest up to $d=16$ (Project 2 extension)</td><td class="miss">failed: $-1.83$ at $d=8$</td>
+      <td>The large weights do not come from the far tails. The flow's density drops by $e^{16}$ near the edge of well B, and anything pushed through the flow inherits the drop.</td></tr>
+  <tr><td>The Pareto $\hat k$ diagnostic separates finite from infinite variance (Project 2 extension)</td><td class="miss">failed</td>
+      <td>It changed with the dimension, not with the sampler. A better sign is a mixture whose ESS falls far below the pure flow's in the same seed: one of its defensive samples has found a weight the flow never reaches.</td></tr>
+  <tr><td>A Gaussian adapted to the flow's samples gains 0.05 in ESS at $d=16$ (Project 2 extension)</td><td class="miss">0.031</td>
+      <td>Its mean z-scores stay in the band, but they spread by 1.53 where honest error bars give 1. The error bars are better, not honest.</td></tr>
+  <tr><td>After a quench into the ferromagnet, $k=0$ stays PCA's top mode and $\langle m^2\rangle$ stays above its start (Project 3 extension)</td><td class="miss">failed from $t=1.77$</td>
+      <td>Correlations turn negative at $r\ge3$ at the same time for every chain length, so the effect is in the bulk; the ring picks the longest wavelength to show it. Why they turn negative is still open.</td></tr>
+  <tr><td>$\langle m^2\rangle$ has its first minimum within 20% of the first cusp time (Project 3 extension)</td><td class="miss">21% early</td>
+      <td>The argument was about the long-distance correlator, and that one does dip at the cusp time; $\langle m^2\rangle$ also averages short distances.</td></tr>
+  <tr><td>Snapshot PCA stays within shot noise after that quench (Project 3 extension)</td><td class="miss">$\chi^2/\text{dof}=2.86$</td>
+      <td>With a degenerate $\pm k$ pair on top, the sample's first eigenvalue is the larger of two noisy estimates, so it is biased up. The unbiased estimator gives 1.16.</td></tr>
+  <tr><td>The echo at $L=14$ stays above $10^{-3}$, measurable with $10^4$ shots (Project 3 extension)</td><td class="miss">$3.1\times10^{-4}$</td>
+      <td>One momentum, 1.7° from the critical one, sets a deeper dip just before the cusp time.</td></tr>
 </table>
 
 <h2><span class="step">Tools</span>What I used</h2>
 <p>Claude Code for most of the code and for building the notebooks from scripts, so that every figure can be regenerated.
 Python with NumPy, SciPy and PyTorch (autograd for the flow and for the Fokker–Planck answer key). Plain HTML and CSS
 for this site, built by a short script and served by GitHub Pages.</p>
+<p>The extensions of Projects 2 and 3 ran as two agents in parallel, each working from its own plan file. Before
+putting either on this site I checked its plan's timestamps against the files it produced, reran its notebook, and
+compared the check counts with what it reported.</p>
 <p>The ten-minute talk on Project 1 from December 8 is here as <a href="files/talk/index.html">slides</a>
 (<a href="files/talk/Optimal_Trap_Dragging_slides.pdf">PDF</a>).</p>
 
