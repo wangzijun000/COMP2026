@@ -5,7 +5,7 @@
 by a calculation that does not use the algorithm, and I chose the extensions so that this stayed true. In the seed
 problems the independent calculation is often exact: the optimal protocol of a harmonic trap, a one-dimensional
 quadrature for the double well, the free-fermion solution of the Ising chain.</p>
-<p>The extensions go where the exact answer runs out. In traps that are not harmonic there is no closed form, and a
+<p>Each extension takes away one of the checks the seed problem relied on. In traps that are not harmonic there is no closed form, and a
 Fokker–Planck equation on a grid takes its place. In up to 32 dimensions the exact $\ln Z$ and $\Delta F$ are still
 known, but no grid can map the weights, so only repeated runs can test the error bars. After a quench, exact evolution
 reaches only 14 spins, and a free-fermion formula, checked against it, reaches further.</p>
@@ -55,11 +55,12 @@ best sampler fails. Each project page lists its failed predictions.</p>
 <h2><span class="step">4 · Three cases</span>Three times I had to reconsider an answer</h2>
 <h3>Project 1: where a measurement is worth most</h3>
 <p>When the bead has fully relaxed, measuring it and moving the trap onto it recovers about $\langle U\rangle_{\rm eq}$
-per measurement: 0.367 in the stiffest trap, against 0.5 in the harmonic one. From that I predicted in the plan that
-observing the bead would be worth less in stiff traps. The grid Bellman solution, confirmed by a Langevin simulation
-of its policy, gave the opposite: 3.53 in the stiffest trap against 0.78 in the harmonic one. The relaxed limit itself
-holds, within 9% in every trap, so the reasoning was right about the wrong regime. At a drag time of 2, a blind protocol
-pays the energy averaged over a bead it cannot see, and in a stiff trap that average is dominated by the $y^4$ tail.
+per measurement: $0.367\,k_BT$ in the stiffest trap, against $0.5\,k_BT$ in the harmonic one. I expected this ordering
+to persist at finite dragging times, and wrote in the plan that observing the bead would be worth less in stiff traps.
+Instead, at a drag time of $t_f=2$, the grid Bellman solution, confirmed by a Langevin simulation of its policy, showed
+that feedback reduced the total mean work by $3.53\,k_BT$ in the stiffest trap and only $0.78\,k_BT$ in the harmonic
+one. The relaxed limit itself holds, within 9% in every trap, so the reasoning was right about the wrong regime. At
+$t_f=2$ a blind protocol pays the energy averaged over a bead it cannot see, and in a stiff trap that average is dominated by the $y^4$ tail.
 Feedback removes most of that penalty.</p>
 <h3>Project 2: what ten runs could not show</h3>
 <p>Ten runs per dimension made a Gaussian safety net fitted to the flow's own samples look like the best sampler: at
@@ -80,9 +81,10 @@ the bulk and the ring only decides which wavelength shows it. Why they turn nega
 
 <h2><span class="step">5 · Lessons</span>What I learned</h2>
 <p>Mostly, how to decide whether a computed number deserves to be believed.</p>
-<p><strong>A prediction written down first turns a wrong intuition into a located error.</strong> Both my reasoning about
-stiff traps and my reasoning about the quench came from a limit, a fully relaxed bead or a ground state, applied outside
-it. Because each was written down, its failure pointed at the step of my reasoning that was wrong.</p>
+<p><strong>A prediction written down first turns a wrong intuition into a located error.</strong> In both cases I extrapolated
+beyond the regime where my reasoning was valid: I applied a fully relaxed limit to finite-time dragging and a short-time
+expansion to later quench dynamics. Because each prediction was written down, its failure pointed at the step of my
+reasoning that was wrong.</p>
 <p><strong>A check is worth what it can rule out.</strong> Before trusting a check, I ask which wrong answer would also
 pass it. In Project 2 the flow's effective sample size looked healthy while its weights had infinite variance; in the
 seed of Project 3, as the course brief warned, a ground-state energy right to $10^{-14}$ came with a state of the wrong
@@ -90,9 +92,10 @@ symmetry. The useful check is the one the likely failure would break: the parity
 coverage over many runs.</p>
 <p><strong>An error bar is a result too, and it needs its own test.</strong> A single run computes its error bar from
 the same samples as its estimate, so when the variance is infinite, or barely finite, both can be wrong together. The
-direct test is to repeat the whole calculation and count how often the interval contains the exact value. Until the
-100-run test in Project 2, I read a mean z-score near zero as proof that the error bars were right. Ten repetitions
-showed that the estimates were centred; it took a hundred to show that the error bars were too small.</p>
+direct test is to repeat the calculation with fresh random numbers, in Project 2 the sampling with the trained flow held
+fixed, and count how often the interval contains the exact value. There the mean z-score initially reassured me, but
+the spread made me question that conclusion. Testing coverage over 100 sampling runs showed that the error bars were
+too small at $d=16$.</p>
 <p><strong>Trust extends outward from an exact case.</strong> Where no exact answer exists, I first make the benchmark
 reproduce one where it does, and only then use it beyond. The Bellman recursion on the Fokker–Planck grid reproduces the
 harmonic value 5.4697 before it is used in stiff traps; the free-fermion echo matches exact diagonalization to $8\times10^{-13}$ for

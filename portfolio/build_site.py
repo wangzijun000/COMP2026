@@ -22,23 +22,28 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
      'Project 1 · Reinforcement learning',
      'Dragging a Brownian bead: what reinforcement learning finds, and what changes when the trap is not harmonic',
      'Move an optical trap a fixed distance in a fixed time while wasting as little work as possible. An agent '
-     'that only sees the work it paid rediscovers the optimal protocol, and a bead it can watch is worth work. '
-     'The extension asks how much of this survives in stiffer and softer traps, where there is no closed form, with and without feedback.'),
+     'that sees only the work it paid recovers more than 99.5% of the possible saving, and letting it watch the '
+     'bead lowers the work further. In stiffer and softer traps, where there is no closed form, the textbook '
+     'protocol can do worse than constant speed while the agent still gets 98–99% of the saving. Watching the '
+     'bead is worth most in the stiffest trap, the opposite of my prediction.'),
     ('boltzmann-generator', 'Boltzmann generator', 'Boltzmann generator',
      'Project 2 · Generative models',
-     'Crossing a free-energy barrier with a normalizing flow',
-     'A particle in a double well stays in one well for thousands of relaxation times. A normalizing flow '
-     'samples both wells at once, and its exact density turns every sample into a reweighting estimate of the '
-     'free-energy difference, at the temperature it was trained at and away from it. The extension asks when the '
-     'error bar on that estimate can be trusted, over 100 runs per setting and in up to 32 dimensions.'),
+     'Can a normalizing flow give free energies we can trust?',
+     r'A particle in a double well rarely crosses its $8\,k_BT$ barrier: after 20 relaxation times only about 3% '
+     'of walkers started in well A have reached B. A normalizing flow samples both wells at once, and because its '
+     'density is exact, its samples can be reweighted to give the free-energy difference, at its training '
+     "temperature and away from it. The flow's own error bars cannot be trusted, because its importance weights "
+     'have infinite variance. Drawing 5% of the samples from a broad Gaussian repairs them in two dimensions; '
+     r'over 100 runs per setting, the error bar on $\Delta F$ holds up to 16 dimensions and nothing holds at 32.'),
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
-     'How much of a quantum phase transition can be read from snapshots?',
-     'PCA on measurement snapshots of the transverse-field Ising chain recovers the magnetization because '
+     'How much of a quantum phase transition can PCA read from snapshots?',
+     'PCA on measurement snapshots of the transverse-field Ising chain recovers the magnetization, because '
      'translation symmetry fixes the Fourier basis and ferromagnetic correlations make the uniform mode dominant. '
-     'The Binder cumulant, which PCA cannot see, locates the critical field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots '
-     'after a sudden quench: the fraction of fully polarized shots is the Loschmidt echo, whose cusp marks a '
-     'dynamical phase transition, and catching that cusp on a longer chain takes exponentially many shots.'),
+     'The Binder cumulant, a four-point quantity PCA cannot see, locates the critical field. After a quench from '
+     'a ferromagnetic cat state across the critical field, the fraction of fully polarized snapshots is the '
+     'Loschmidt echo. Its rate function develops cusps only in the thermodynamic limit, and resolving the first '
+     'one on longer chains takes exponentially many snapshots.'),
     ('workflow', 'How I worked', 'How I worked with agents',
      'Method',
      'How I worked with coding agents',
