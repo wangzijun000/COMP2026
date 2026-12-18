@@ -207,7 +207,8 @@ value within shot noise ($\chi^2/\text{dof}=1.05$). The 41 exceptions all come w
 
 - **A3: the paramagnet → ferromagnet quench does not keep $k=0$ on top.** $\langle m^2\rangle$ first rises from 0.155 to
   0.265 at $t\approx0.85$, as predicted, but then falls below its initial value (to 0.117). From $t=1.77$ to the end of the
-  window the top mode is the $k=\pm2\pi/L$ pair, at 424 of 601 grid times, and it carries up to 22% of the variance.
+  window the top mode is the $k=\pm2\pi/L$ pair, at 424 of 601 grid times. Each of its two degenerate modes carries up
+  to 22% of the variance, about 45% together.
   In real space, $G(r,t)$ turns negative at $r\ge3$ from $t\approx1.6$. My argument was a $t^2$ expansion, valid only
   at early times. Quasiparticle pairs created by the quench separate at up to $2\max_k d\varepsilon_k/dk=4h_1=2$ sites
   per unit time, so the light cone reaches $r=3$ at $t\approx1.5$, about when the lobe appears. Why the lobe is negative
@@ -659,8 +660,8 @@ Section C is a follow-up computation, not a prediction. Its two checks pass: the
 cost of catching polarized shots at $t^*_0$ grows as $e^{L\lambda_\infty(t^*_0)}$, a factor of 10 every 7 sites.
 
 The fully polarized fraction is an $L$-point quantity: it is the probability that all $L$ spins agree. PCA, which sees only
-$\langle Z_iZ_j\rangle$, cannot extract it, and its first eigenvalue ($\langle m^2\rangle$) shows nothing special at
-$t^*_0$. Reading the DQPT off snapshots requires counting a specific bit string, which is what the ion-trap experiment did.
+$\langle Z_iZ_j\rangle$, cannot extract it. The mean squared magnetization $\langle m^2\rangle$, which is $\mathrm{EVR}_1$ while $k=0$ is on top,
+has no sharp feature at $t^*_0$. Reading the DQPT off snapshots requires counting a specific bit string, which is what the ion-trap experiment did.
 
 **Not done here:** larger chains, where $t^*_1$ would be visible before revivals (the closed form says how large); the
 general $h_0\neq0$ quench, where the polarized fraction is no longer the echo; and readout error, which hits an

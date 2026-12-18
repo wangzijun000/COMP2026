@@ -18,7 +18,7 @@ window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fon
 <section class="hero"><div class="inner">
   <p class="kicker">Project 3 · Unsupervised learning</p>
   <h1>How much of a quantum phase transition can be read from snapshots?</h1>
-  <p class="lede">PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself, because symmetry leaves it nothing else to find, and the Binder cumulant, which PCA cannot see, locates the critical field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots after a sudden quench: the fraction of fully polarized shots is the Loschmidt echo, whose cusp marks a dynamical phase transition, and catching that cusp on a longer chain takes exponentially many shots.</p>
+  <p class="lede">PCA on measurement snapshots of the transverse-field Ising chain recovers the magnetization because translation symmetry fixes the Fourier basis and ferromagnetic correlations make the uniform mode dominant. The Binder cumulant, which PCA cannot see, locates the critical field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots after a sudden quench: the fraction of fully polarized shots is the Loschmidt echo, whose cusp marks a dynamical phase transition, and catching that cusp on a longer chain takes exponentially many shots.</p>
   
 </div></section>
 <main>
@@ -59,7 +59,8 @@ Section 7 is a follow-up computation, added to the extension notebook while this
 <h3>The answer key, and a trap in it</h3>
 <p>Exact diagonalization gives $\psi$ for chains up to $L=14$, so every number below has an exact value to be graded
 against. The ground-state energy agrees with the free-fermion (Jordan–Wigner) result to $10^{-14}$. That check missed a
-trap. For $h&lt;1$ the lowest even and odd states are split by a gap far below double precision, and the sparse solver
+trap. Deep in the ferromagnetic phase, for example at $L=12$, $h=0.05$, the lowest even and odd states are split by a
+gap far below double precision, and the sparse solver
 returns an arbitrary mix of the two: a symmetry-broken state with $\langle m\rangle\approx-0.97$. Both states have the
 same energy to $10^{-14}$, so the energy cannot tell them apart; only the parity $\langle P\rangle$ can. Projecting onto
 the even sector restores the cat state that a finite chain really has.</p>
@@ -177,7 +178,7 @@ the first statement to $10^{-14}$ in two quenches at $L=12$: out of the ferromag
 $h_1=1.25$) and into it ($h_0=2$ to $h_1=0.5$).</p>
 <figure class="wide">
   <img src="fig/ising_ext_pca.png" alt="Left and middle: explained-variance ratio of the first component against time after two quenches, snapshots against exact curves. Right: structure factor at four wavevectors against time after the quench into the ferromagnet.">
-  <figcaption>Left: out of the ferromagnet, the first component stays $k=0$ and $\mathrm{EVR}_1=\langle m^2\rangle$; the long-distance
+  <figcaption>Left: out of the ferromagnet, the first component remains at $k=0$ for most times, where $\mathrm{EVR}_1=\langle m^2\rangle$; the long-distance
   correlator $G(L/2,t)$ (blue) touches zero near the first cusp time (dashed, Section 6). Middle: into the ferromagnet,
   $\mathrm{EVR}_1$ (dashed) leaves $\langle m^2\rangle$ (red) at $t\approx1.8$. Right: the reason, $S(2\pi/L)$ overtakes
   $S(0)$. Points are 5000 snapshots per time.</figcaption>
@@ -187,8 +188,8 @@ nearly flat ($\mathrm{EVR}_1\le0.143$, against $2/L=0.167$), as predicted, and t
 value within shot noise ($\chi^2/\text{dof}=1.05$).</p>
 <p><strong>Into the ferromagnet my prediction failed.</strong> From a $t^2$ expansion I expected ferromagnetic correlations
 to build and $k=0$ to stay on top. $\langle m^2\rangle$ does rise first, from 0.155 to 0.265, but then falls below where
-it started (0.117). From $t=1.77$ the $k=\pm2\pi/L$ pair is on top and carries up to 22% of the variance: one up domain
-and one down domain around the ring. In real space, $G(r,t)$ turns negative at $r\ge3$ from $t\approx1.6$. That time is
+it started (0.117). From $t=1.77$ the $k=\pm2\pi/L$ pair is on top. Each of the two degenerate modes carries up to 22% of
+the variance, or about 45% together: one up domain and one down domain around the ring. In real space, $G(r,t)$ turns negative at $r\ge3$ from $t\approx1.6$. That time is
 the same at $L=8$, 10, 12 and 14 (1.58–1.62 for $r=4$), so the negative lobe belongs to the bulk dynamics, and the ring
 only decides which $k$ represents it. Quasiparticle pairs separate at up to 2 sites per unit time, so the light cone
 reaches $r=3$ at about the right time. Why the lobe is negative I have not worked out.</p>
@@ -240,8 +241,8 @@ $t^*_0=\pi/3$. The derivation and the Bogoliubov angles are in the extension not
 <p>One prediction failed here. I required the $L=14$ echo to stay above $10^{-3}$, and it drops to $3.1\times10^{-4}$ at
 $t=1.01$: three expected shots in $10^4$. My estimate was made at $t^*_0$ itself, where the echo is $1.7\times10^{-3}$.
 The deeper dip comes from the single factor with $k=3\pi/14$, which bottoms out slightly before $t^*_0$.</p>
-<p>The polarized fraction is an $L$-point quantity, the probability that all $L$ spins agree. PCA's first eigenvalue,
-$\langle m^2\rangle$, has no feature at $t^*_0$. I had predicted that it would dip near $t^*_0$, following a conjecture by
+<p>The polarized fraction is an $L$-point quantity, the probability that all $L$ spins agree. The mean squared
+magnetization, $\langle m^2\rangle$, has no sharp feature at $t^*_0$. I had predicted that it would dip near $t^*_0$, following a conjecture by
 Calabrese, Essler and Fagotti (J. Stat. Mech. P07016, 2012) that the order parameter oscillates with the same mode as the
 cusps. Its first minimum is at 0.83, 21% early, against the 20% I allowed. The conjecture is about the long-distance
 correlator, and $\langle m^2\rangle$ also averages in short distances; $G(L/2,t)$ itself touches zero at $t=1.00$ at $L=12$
@@ -312,9 +313,9 @@ belong to the measurement-cost follow-up; all seven pass. The failed predictions
 
 <h2><span class="step">Conclusions</span>What the snapshots hold, and what PCA extracts</h2>
 <ul>
-  <li><strong>Two-point.</strong> PCA finds the magnetization because symmetry leaves it nothing else to find: the
-  eigenvectors are Fourier modes, and PCA only ranks them by $S(k)$. In a ground state $k=0$ wins in the ferromagnet.
-  After a quench into the ferromagnet, the same ranking picks a domain pattern.</li>
+  <li><strong>Two-point.</strong> PCA recovers the magnetization because translation symmetry fixes the Fourier basis
+  and ferromagnetic correlations make the uniform mode dominant. Symmetry does not decide which mode is on top: after a
+  quench into the ferromagnet the basis is the same, and the ranking by $S(k)$ picks a domain pattern.</li>
   <li><strong>Four-point.</strong> The Binder cumulant sees the two-peaked distribution that PCA cannot, and its crossings
   give $h_c=1.0008$ from the exact curves. From snapshots the limit is system size: at $10^4$ shots the error bar is 1%
   and the finite-size shortfall 2.8%.</li>

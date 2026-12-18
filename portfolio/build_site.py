@@ -33,9 +33,9 @@ PAGES = [  # slug, nav label, <title>, hero kicker, hero title, hero lede
     ('ising-snapshots', 'Ising snapshots', 'Quantum Ising snapshots',
      'Project 3 · Unsupervised learning',
      'How much of a quantum phase transition can be read from snapshots?',
-     'PCA on measurement snapshots of the transverse-field Ising chain finds the magnetization by itself, because '
-     'symmetry leaves it nothing else to find, and the Binder cumulant, which PCA cannot see, locates the critical '
-     'field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots '
+     'PCA on measurement snapshots of the transverse-field Ising chain recovers the magnetization because '
+     'translation symmetry fixes the Fourier basis and ferromagnetic correlations make the uniform mode dominant. '
+     'The Binder cumulant, which PCA cannot see, locates the critical field. Every number has an exact value computed from the wavefunction. The extension follows the snapshots '
      'after a sudden quench: the fraction of fully polarized shots is the Loschmidt echo, whose cusp marks a '
      'dynamical phase transition, and catching that cusp on a longer chain takes exponentially many shots.'),
     ('workflow', 'How I worked', 'How I worked with agents',
